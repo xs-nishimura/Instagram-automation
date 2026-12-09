@@ -16,7 +16,6 @@ concurrency:
 
 env:
   SPREADSHEET_ID: ${{ vars.SPREADSHEET_ID }}
-  GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
   IG_USER_ID: ${{ secrets.IG_USER_ID }}
   IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
   GRAPH_API_VERSION: ${{ vars.GRAPH_API_VERSION }}
@@ -26,6 +25,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Googleにログイン（鍵なし方式）
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: instagram-autopost@instagram-autopost-517201.iam.gserviceaccount.com
 
       - uses: actions/setup-python@v5
         with:
