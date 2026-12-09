@@ -1,0 +1,62 @@
+name: Instagram 自動投稿
+
+on:
+  schedule:
+    - cron: "45 * * * *"  # 毎時45分に実行（投稿時刻11:45に合わせています。GitHubの混雑で数分〜十数分遅れることがあります）
+  workflow_dispatch:        # Actions画面の「Run workflow」ボタンで手動実行も可能
+
+permissions:
+  contents: write
+
+concurrency:
+  group: autopost
+  cancel-in-progress: false
+
+env:
+  SPREADSHEET_ID: ${{ vars.SPREADSHEET_ID }}
+  GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+  IG_USER_ID: ${{ secrets.IG_USER_ID }}
+  IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+  GRAPH_API_VERSION: ${{ vars.GRAPH_API_VERSION }}
+
+jobs:
+  autopost:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: ライブラリと日本語フォントのインストール
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+          pip install -r requirements.txt
+
+      - name: 企画（空いている投稿日をAIが埋める）
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python -m autopost plan
+
+      - name: スライド画像・キャプション作成
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python -m autopost prepare
+
+      - name: 変換した画像を公開用に保存
+        id: push
+        run: |
+          git config user.name "autopost-bot"
+          git config user.email "autopost-bot@users.noreply.github.com"
+          mkdir -p public && touch public/.gitkeep
+          git add public
+          git diff --cached --quiet || git commit -m "投稿用の画像を更新"
+          git push
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Instagramへ投稿
+        env:
+          PUBLIC_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ steps.push.outputs.sha }}
+        run: python -m autopost publish
