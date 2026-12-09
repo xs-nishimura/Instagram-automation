@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Instagram ダッシュボード</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface-1: #ffffff;
+  --text-primary: #191919; --text-secondary: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+  --series-1: #257de0; --series-1-wash: rgba(37,125,224,0.10);
+  --funnel-1: #1b64be; --funnel-2: #338ced; --funnel-3: #84b9f3;
+  --up: #006c10; --down: #dc3c3d;
+  --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+  --hover: rgba(11,11,11,0.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --series-1: #338ced; --series-1-wash: rgba(51,140,237,0.12);
+    --funnel-1: #519ced; --funnel-2: #2370cd; --funnel-3: #1757ac;
+    --up: #53c556; --down: #eb6263;
+    --hover: rgba(255,255,255,0.05);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif; }
+.viz-root { background: var(--page); color: var(--text-primary); min-height: 100vh; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 20px 64px; }
+h1 { font-size: 20px; font-weight: 600; margin: 0; }
+h2 { font-size: 15px; font-weight: 600; margin: 0 0 2px; }
+.sub { color: var(--text-secondary); font-size: 13px; }
+a { color: var(--series-1); }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; }
+.head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.links { display: flex; gap: 14px; font-size: 13px; }
+.filters { display: flex; gap: 8px; align-items: center; margin: 0 0 16px; flex-wrap: wrap; }
+.seg { display: inline-flex; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 2px; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--text-secondary); padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+.seg button:hover { background: var(--hover); }
+.seg button[aria-pressed="true"] { background: var(--page); color: var(--text-primary); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
+.range-label { font-size: 13px; color: var(--text-secondary); }
+.grid-top { display: grid; grid-template-columns: 1.3fr 2fr; gap: 16px; margin-bottom: 16px; }
+.tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.tile .label { font-size: 13px; color: var(--text-secondary); }
+.tile .value { font-size: 28px; font-weight: 600; margin-top: 6px; }
+.hero .value { font-size: 56px; font-weight: 600; line-height: 1.1; margin: 10px 0 6px; }
+.delta { font-size: 13px; margin-top: 4px; }
+.delta.up { color: var(--up); } .delta.down { color: var(--down); } .delta.flat { color: var(--text-secondary); }
+.hero p { font-size: 13px; color: var(--text-secondary); margin: 14px 0 0; line-height: 1.6; }
+.section { margin-top: 16px; }
+.section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.linkbtn { font: inherit; font-size: 13px; background: none; border: 0; color: var(--series-1); cursor: pointer; padding: 0; }
+.funnel-row { display: grid; grid-template-columns: 210px 1fr; align-items: center; gap: 12px; margin: 10px 0; }
+.funnel-row .name { font-size: 13px; }
+.funnel-row .name small { display: block; color: var(--text-secondary); }
+.funnel-bar { display: flex; align-items: center; gap: 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.funnel-bar span.bar { height: 20px; border-radius: 0 4px 4px 0; min-width: 2px; }
+.multiples { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart svg:focus { outline: 2px solid var(--series-1); outline-offset: 4px; border-radius: 4px; }
+.chart .total { font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; }
+.tick { font-size: 11px; fill: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.tooltip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); white-space: nowrap; display: none; z-index: 2; }
+.tooltip strong { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+.tooltip .key { display: inline-block; width: 12px; height: 2px; background: var(--series-1); vertical-align: middle; margin-right: 6px; }
+.tooltip .muted { color: var(--text-secondary); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+th { font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+th button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr:hover { background: var(--hover); }
+.thumb { width: 40px; height: 50px; object-fit: cover; border-radius: 4px; background: var(--grid); display: block; }
+.tag { display: inline-block; font-size: 11px; border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; color: var(--text-secondary); margin-left: 6px; white-space: nowrap; }
+.status { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.status i { font-style: normal; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; font-weight: 700; color: #fff; }
+.status.good i { background: var(--good); } .status.warning i { background: var(--warning); color: #0b0b0b; }
+.status.serious i { background: var(--serious); } .status.critical i { background: var(--critical); }
+.status.neutral i { background: var(--axis); color: var(--text-primary); }
+.scroll { overflow-x: auto; }
+.empty { color: var(--text-secondary); font-size: 13px; padding: 12px 0; }
+.lock { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+.lock form { width: min(380px, 100%); }
+.lock input[type=password] { width: 100%; font: inherit; font-size: 15px; padding: 10px 12px; border: 1px solid var(--axis); border-radius: 8px; background: var(--surface-1); color: var(--text-primary); margin: 14px 0 10px; }
+.lock .row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--text-secondary); }
+.lock button { font: inherit; font-size: 14px; background: var(--series-1); color: #fff; border: 0; border-radius: 8px; padding: 9px 18px; cursor: pointer; }
+.lock .err { color: var(--critical); font-size: 13px; min-height: 18px; margin-top: 10px; }
+.hidden { display: none !important; }
+@media (max-width: 860px) { .grid-top, .multiples { grid-template-columns: 1fr; } .funnel-row { grid-template-columns: 1fr; gap: 4px; } }
+</style>
+</head>
+<body class="viz-root">
+<div id="lock" class="lock">
+  <form class="card" id="lockForm" autocomplete="on">
+    <h1>Instagram ダッシュボード</h1>
+    <div class="sub">チーム共通のパスワードを入力してください。</div>
+    <input type="password" id="pw" autocomplete="current-password" aria-label="パスワード" required>
+    <div class="row">
+      <label><input type="checkbox" id="remember"> このブラウザで記憶する</label>
+      <button type="submit">開く</button>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+  </form>
+</div>
+
+<div id="app" class="hidden">
+<div class="wrap">
+  <div class="head">
+    <div>
+      <h1 id="title">Instagram ダッシュボード</h1>
+      <div class="sub" id="updated"></div>
+    </div>
+    <div class="links" id="links"></div>
+  </div>
+
+  <div class="filters" role="group" aria-label="期間">
+    <div class="seg" id="ranges">
+      <button type="button" data-days="7">7日</button>
+      <button type="button" data-days="28" aria-pressed="true">28日</button>
+      <button type="button" data-days="90">90日</button>
+      <button type="button" data-days="0">全期間</button>
+    </div>
+    <span class="range-label" id="rangeLabel"></span>
+  </div>
+
+  <div class="grid-top">
+    <div class="card hero">
+      <div class="label sub">Webサイトのクリック</div>
+      <div class="value" id="heroValue">–</div>
+      <div class="delta" id="heroDelta"></div>
+      <p>プロフィールのWebサイトのリンクが押された回数です。このツールの目標の指標です。</p>
+    </div>
+    <div class="tiles" id="tiles"></div>
+  </div>
+
+  <div class="card section">
+    <div class="section-head">
+      <div><h2>Webサイトまでの流れ</h2><div class="sub">投稿を見た人のうち、どれだけがプロフィールとWebサイトまで来たか</div></div>
+    </div>
+    <div id="funnel"></div>
+  </div>
+
+  <div class="card section">
+    <div class="section-head">
+      <div><h2>日ごとの推移</h2><div class="sub">指標ごとに目盛りが違います。グラフにカーソルを合わせると値が出ます</div></div>
+      <button class="linkbtn" id="toggleTable" type="button">表で見る</button>
+    </div>
+    <div class="multiples" id="multiples"></div>
+    <div class="scroll hidden" id="dailyTable"></div>
+  </div>
+
+  <div class="card section">
+    <div class="section-head">
+      <div><h2>投稿ごとの成果</h2><div class="sub">選んだ期間の投稿。見出しを押すと並べ替えできます</div></div>
+    </div>
+    <div class="scroll" id="posts"></div>
+  </div>
+
+  <div class="card section">
+    <div class="section-head">
+      <div><h2>投稿予約の状況</h2><div class="sub">スプレッドシート「投稿予約」の内容（これからの予定と直近の結果）</div></div>
+    </div>
+    <div class="scroll" id="schedule"></div>
+  </div>
+</div>
+</div>
+
+<script id="payload" type="application/json">__PAYLOAD__</script>
+<script>
+"use strict";
+const STORE = "ig-dashboard-pw";
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, text) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (text !== undefined) n.textContent = text;
+  return n;
+};
+const SVG = "http://www.w3.org/2000/svg";
+const sv = (tag, attrs = {}) => { const n = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
+const fmt = (v) => (v === null || v === undefined || Number.isNaN(v)) ? "–" : Math.round(v).toLocaleString("ja-JP");
+const compact = (v) => v >= 10000 ? (v / 10000).toFixed(v >= 100000 ? 0 : 1).replace(/\.0$/, "") + "万" : Math.round(v).toLocaleString("ja-JP");
+const pct = (a, b) => (b ? (a / b * 100) : null);
+const fmtPct = (v) => v === null ? "–" : (v < 1 ? v.toFixed(2) : v.toFixed(1)) + "%";
+const md = (d) => { const [, m, day] = d.split("-"); return `${+m}/${+day}`; };
+
+// ---------- 復号 ----------
+const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function decrypt(password) {
+  const p = JSON.parse($("payload").textContent);
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(p.salt), iterations: p.iter, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(p.iv) }, key, b64(p.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+async function unlock(pw, remember) {
+  try {
+    const data = await decrypt(pw);
+    if (remember) localStorage.setItem(STORE, pw);
+    $("lock").classList.add("hidden");
+    $("app").classList.remove("hidden");
+    start(data);
+  } catch (e) {
+    localStorage.removeItem(STORE);
+    $("err").textContent = "パスワードが違います。";
+  }
+}
+$("lockForm").addEventListener("submit", (e) => { e.preventDefault(); $("err").textContent = ""; unlock($("pw").value, $("remember").checked); });
+const saved = localStorage.getItem(STORE);
+if (saved) unlock(saved, true);
+
+// ---------- 本体 ----------
+let DATA, DAYS = 28;
+function start(data) {
+  DATA = data;
+  DATA.daily.sort((a, b) => a.date.localeCompare(b.date));
+  const acc = DATA.account || {};
+  $("title").textContent = acc.username ? `@${acc.username} Instagram ダッシュボード` : "Instagram ダッシュボード";
+  $("updated").textContent = `${DATA.updated_at} 更新（毎朝自動更新・前日までの数値）`;
+  const links = $("links");
+  if (DATA.spreadsheet_url) links.append(el("a", { href: DATA.spreadsheet_url, target: "_blank", rel: "noopener" }, "投稿管理シート"));
+  if (acc.username) links.append(el("a", { href: `https://www.instagram.com/${acc.username}/`, target: "_blank", rel: "noopener" }, "Instagram"));
+  if (DATA.website_url) links.append(el("a", { href: DATA.website_url, target: "_blank", rel: "noopener" }, "Webサイト"));
+  for (const b of $("ranges").querySelectorAll("button")) {
+    b.addEventListener("click", () => {
+      DAYS = +b.dataset.days;
+      for (const x of $("ranges").querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
+      render();
+    });
+  }
+  $("toggleTable").addEventListener("click", () => {
+    const t = $("dailyTable"), m = $("multiples");
+    const showTable = t.classList.contains("hidden");
+    t.classList.toggle("hidden", !showTable); m.classList.toggle("hidden", showTable);
+    $("toggleTable").textContent = showTable ? "グラフで見る" : "表で見る";
+  });
+  let timer; window.addEventListener("resize", () => { clearTimeout(timer); timer = setTimeout(render, 150); });
+  render();
+}
+
+function windowed() {
+  // 確定した日（昨日まで）。今日の行はフォロワー数の記録だけなので除く
+  const all = DATA.daily.filter((d) => ["reach", "views", "profile_views", "website_clicks"].some((k) => d[k] !== null && d[k] !== undefined));
+  const cur = DAYS ? all.slice(-DAYS) : all;
+  const prev = DAYS ? all.slice(-2 * DAYS, -DAYS) : [];
+  return { cur, prev: prev.length === DAYS ? prev : [] };
+}
+const sum = (rows, k) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
+const has = (rows, k) => rows.some((r) => r[k] !== null && r[k] !== undefined && r[k] !== "");
+
+function deltaNode(cur, prev, prevRows) {
+  const n = el("div", { class: "delta flat" });
+  if (!prevRows.length || !prev) { n.textContent = prevRows.length ? "前の期間：0" : "前の期間との比較：データ不足"; return n; }
+  const ch = (cur - prev) / prev * 100;
+  n.className = "delta " + (ch > 0.5 ? "up" : ch < -0.5 ? "down" : "flat");
+  n.textContent = `${ch > 0.5 ? "▲" : ch < -0.5 ? "▼" : "±"} ${Math.abs(ch).toFixed(1)}%（前の${DAYS}日：${fmt(prev)}）`;
+  return n;
+}
+
+function render() {
+  const { cur, prev } = windowed();
+  $("rangeLabel").textContent = cur.length ? `${cur[0].date.replaceAll("-", "/")} 〜 ${cur[cur.length - 1].date.replaceAll("-", "/")}（${cur.length}日間）` : "データがまだありません";
+
+  // ヒーロー
+  const clicks = sum(cur, "website_clicks");
+  $("heroValue").textContent = has(cur, "website_clicks") ? fmt(clicks) : "–";
+  $("heroDelta").replaceChildren(deltaNode(clicks, sum(prev, "website_clicks"), prev));
+
+  // タイル
+  const tiles = $("tiles"); tiles.replaceChildren();
+  const latestFollowers = [...DATA.daily].reverse().find((d) => d.followers)?.followers ?? DATA.account?.followers_count;
+  const items = [
+    ["リーチ", "reach", "投稿などを見たアカウント数の日別合計"],
+    ["プロフィール閲覧", "profile_views", null],
+    ["インタラクション合計", "total_interactions", "いいね・コメント・保存・シェアなど"],
+  ];
+  for (const [label, key, note] of items) {
+    const t = el("div", { class: "card tile" });
+    t.append(el("div", { class: "label" }, label), el("div", { class: "value" }, has(cur, key) ? fmt(sum(cur, key)) : "–"));
+    t.append(deltaNode(sum(cur, key), sum(prev, key), prev));
+    if (note) t.title = note;
+    tiles.append(t);
+  }
+  const ft = el("div", { class: "card tile" });
+  ft.append(el("div", { class: "label" }, "フォロワー数"), el("div", { class: "value" }, fmt(latestFollowers)));
+  const nf = el("div", { class: "delta flat" });
+  nf.textContent = has(cur, "new_followers") ? `期間中の新規フォロワー：${fmt(sum(cur, "new_followers"))}` : "新規フォロワー：データなし（直近30日分のみ取得可）";
+  ft.append(nf); tiles.append(ft);
+
+  renderFunnel(cur);
+  renderMultiples(cur);
+  renderDailyTable(cur);
+  renderPosts(cur);
+  renderSchedule();
+}
+
+function renderFunnel(rows) {
+  const box = $("funnel"); box.replaceChildren();
+  const steps = [
+    ["リーチ", "reach", "--funnel-1"],
+    ["プロフィール閲覧", "profile_views", "--funnel-2"],
+    ["Webサイトのクリック", "website_clicks", "--funnel-3"],
+  ];
+  const vals = steps.map(([, k]) => sum(rows, k));
+  const max = Math.max(...vals, 1);
+  steps.forEach(([name, , color], i) => {
+    const row = el("div", { class: "funnel-row" });
+    const label = el("div", { class: "name" }, name);
+    if (i > 0) label.append(el("small", {}, `前の段階の ${fmtPct(pct(vals[i], vals[i - 1]))}`));
+    const bar = el("div", { class: "funnel-bar" });
+    const b = el("span", { class: "bar" });
+    b.style.width = `calc(${(vals[i] / max * 100).toFixed(2)}% - 70px)`;
+    b.style.background = `var(${color})`;
+    b.title = `${name}：${fmt(vals[i])}`;
+    bar.append(b, el("span", {}, fmt(vals[i])));
+    row.append(label, bar); box.append(row);
+  });
+}
+
+function niceTicks(max, count = 4) {
+  if (max <= 0) return [0, 1];
+  const raw = max / count, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw);
+  const ticks = []; for (let v = 0; v <= max + step * 0.001; v += step) ticks.push(+v.toFixed(6));
+  if (ticks[ticks.length - 1] < max) ticks.push(ticks[ticks.length - 1] + step);
+  return ticks;
+}
+
+function lineChart(rows, key, title) {
+  const card = el("div", { class: "chart" });
+  card.append(el("h2", {}, title));
+  const total = el("div", { class: "total" }, has(rows, key) ? `期間合計 ${fmt(sum(rows, key))}` : "データなし");
+  card.append(total);
+  const pts = rows.map((r) => ({ date: r.date, v: (r[key] === null || r[key] === undefined || r[key] === "") ? null : Number(r[key]) }));
+  if (!pts.some((p) => p.v !== null)) return card;
+
+  const W = Math.max(280, Math.round(card.clientWidth || ($("multiples").clientWidth / (innerWidth > 860 ? 2 : 1) - 40)));
+  const H = 180, m = { l: 44, r: 12, t: 10, b: 26 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const ticks = niceTicks(Math.max(...pts.map((p) => p.v ?? 0)));
+  const yMax = ticks[ticks.length - 1] || 1;
+  const x = (i) => m.l + (pts.length === 1 ? iw / 2 : i / (pts.length - 1) * iw);
+  const y = (v) => m.t + ih - v / yMax * ih;
+  const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", tabindex: "0", "aria-label": `${title}の日ごとの推移。矢印キーで日付を移動できます` });
+
+  for (const t of ticks) {
+    svg.append(sv("line", { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: t === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }));
+    const tx = sv("text", { x: m.l - 8, y: y(t) + 4, "text-anchor": "end", class: "tick" }); tx.textContent = compact(t); svg.append(tx);
+  }
+  const nLabels = Math.min(4, pts.length);
+  for (let j = 0; j < nLabels; j++) {
+    const i = nLabels === 1 ? 0 : Math.round(j / (nLabels - 1) * (pts.length - 1));
+    const tx = sv("text", { x: x(i), y: H - 6, "text-anchor": j === 0 ? "start" : j === nLabels - 1 ? "end" : "middle", class: "tick" });
+    tx.textContent = md(pts[i].date); svg.append(tx);
+  }
+  // 欠けている日は線を切る
+  let line = "", area = "", seg = [];
+  const flush = () => {
+    if (!seg.length) return;
+    line += seg.map((p, j) => `${j ? "L" : "M"}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
+    area += `M${x(seg[0].i).toFixed(1)},${y(0)}` + seg.map((p) => `L${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`).join("") + `L${x(seg[seg.length - 1].i).toFixed(1)},${y(0)}Z`;
+    seg = [];
+  };
+  pts.forEach((p, i) => { if (p.v === null) flush(); else seg.push({ i, v: p.v }); }); flush();
+  svg.append(sv("path", { d: area, fill: "var(--series-1-wash)", stroke: "none" }));
+  svg.append(sv("path", { d: line, fill: "none", stroke: "var(--series-1)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  const lastI = pts.map((p) => p.v !== null).lastIndexOf(true);
+  svg.append(sv("circle", { cx: x(lastI), cy: y(pts[lastI].v), r: 4, fill: "var(--series-1)", stroke: "var(--surface-1)", "stroke-width": 2 }));
+
+  const cross = sv("line", { y1: m.t, y2: m.t + ih, stroke: "var(--axis)", "stroke-width": 1, visibility: "hidden" });
+  const dot = sv("circle", { r: 4, fill: "var(--series-1)", stroke: "var(--surface-1)", "stroke-width": 2, visibility: "hidden" });
+  const hit = sv("rect", { x: m.l, y: 0, width: iw, height: H, fill: "transparent" });
+  svg.append(cross, dot, hit);
+  card.append(svg);
+  const tip = el("div", { class: "tooltip" }); card.append(tip);
+
+  let cur = -1;
+  const show = (i) => {
+    cur = Math.max(0, Math.min(pts.length - 1, i));
+    const p = pts[cur];
+    cross.setAttribute("x1", x(cur)); cross.setAttribute("x2", x(cur)); cross.setAttribute("visibility", "visible");
+    if (p.v !== null) { dot.setAttribute("cx", x(cur)); dot.setAttribute("cy", y(p.v)); dot.setAttribute("visibility", "visible"); }
+    else dot.setAttribute("visibility", "hidden");
+    tip.replaceChildren(el("strong", {}, p.v === null ? "データなし" : fmt(p.v)));
+    const row = el("div", {}); row.append(el("span", { class: "key" }), el("span", { class: "muted" }, `${title}・${p.date.replaceAll("-", "/")}`));
+    tip.append(row);
+    tip.style.display = "block";
+    const sr = svg.getBoundingClientRect(), cr = card.getBoundingClientRect();
+    const scale = sr.width / W;
+    const left = x(cur) * scale + (sr.left - cr.left);
+    const tw = tip.offsetWidth;
+    tip.style.left = `${Math.min(Math.max(left - tw / 2, 0), card.clientWidth - tw)}px`;
+    tip.style.top = `${(sr.top - cr.top) + m.t * scale - tip.offsetHeight - 6}px`;
+  };
+  const hide = () => { cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); tip.style.display = "none"; };
+  hit.addEventListener("pointermove", (e) => {
+    const r = svg.getBoundingClientRect(); const px = (e.clientX - r.left) / r.width * W;
+    show(Math.round((px - m.l) / iw * (pts.length - 1)));
+  });
+  hit.addEventListener("pointerleave", hide);
+  svg.addEventListener("focus", () => show(cur < 0 ? lastI : cur));
+  svg.addEventListener("blur", hide);
+  svg.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") { show(cur - 1); e.preventDefault(); }
+    if (e.key === "ArrowRight") { show(cur + 1); e.preventDefault(); }
+  });
+  return card;
+}
+
+const DAILY_METRICS = [
+  ["website_clicks", "Webサイトのクリック"], ["profile_views", "プロフィール閲覧"],
+  ["reach", "リーチ"], ["new_followers", "新規フォロワー"],
+];
+function renderMultiples(rows) {
+  const box = $("multiples"); box.replaceChildren();
+  const holders = DAILY_METRICS.map(() => { const h = el("div"); box.append(h); return h; });
+  // 幅を測ってから描く
+  DAILY_METRICS.forEach(([k, t], i) => { const c = lineChart(rows, k, t); holders[i].replaceWith(c); });
+}
+
+function table(columns, rows, opts = {}) {
+  const t = el("table"), thead = el("thead"), tr = el("tr");
+  columns.forEach((c) => {
+    const th = el("th", { class: c.num ? "num" : "", scope: "col" });
+    if (opts.onSort && c.sortKey) {
+      const b = el("button", { type: "button" }, c.label + (opts.sortKey === c.sortKey ? (opts.desc ? " ▼" : " ▲") : ""));
+      b.addEventListener("click", () => opts.onSort(c.sortKey)); th.append(b);
+      th.setAttribute("aria-sort", opts.sortKey === c.sortKey ? (opts.desc ? "descending" : "ascending") : "none");
+    } else th.textContent = c.label;
+    tr.append(th);
+  });
+  thead.append(tr); t.append(thead);
+  const tb = el("tbody");
+  rows.forEach((r) => {
+    const row = el("tr");
+    columns.forEach((c) => { const td = el("td", { class: c.num ? "num" : "" }); const v = c.cell(r); if (v instanceof Node) td.append(v); else td.textContent = v; row.append(td); });
+    tb.append(row);
+  });
+  t.append(tb);
+  return t;
+}
+
+function renderDailyTable(rows) {
+  const cols = [{ label: "日付", cell: (r) => r.date.replaceAll("-", "/") },
+    ...DAILY_METRICS.map(([k, t]) => ({ label: t, num: true, cell: (r) => fmt(r[k] === "" ? null : r[k]) })),
+    { label: "閲覧数", num: true, cell: (r) => fmt(r.views) },
+    { label: "インタラクション合計", num: true, cell: (r) => fmt(r.total_interactions) }];
+  $("dailyTable").replaceChildren(table(cols, [...rows].reverse()));
+}
+
+let postSort = { key: "timestamp", desc: true };
+function renderPosts(rows) {
+  const box = $("posts"); box.replaceChildren();
+  const from = DAYS && rows.length ? rows[0].date : "0000";
+  const list = (DATA.media || []).filter((m) => m.timestamp.slice(0, 10) >= from).map((m) => ({
+    ...m, save_rate: pct(Number(m.saved) || 0, Number(m.reach) || 0), eng_rate: pct(Number(m.total_interactions) || 0, Number(m.reach) || 0),
+  }));
+  if (!list.length) { box.append(el("div", { class: "empty" }, "この期間の投稿はありません。")); return; }
+  const k = postSort.key;
+  list.sort((a, b) => { const av = a[k] ?? -1, bv = b[k] ?? -1; return (av > bv ? 1 : av < bv ? -1 : 0) * (postSort.desc ? -1 : 1); });
+  const n = (key) => (r) => fmt(r[key] === "" ? null : r[key]);
+  const cols = [
+    { label: "", cell: (r) => { const img = el("img", { class: "thumb", alt: "", loading: "lazy", referrerpolicy: "no-referrer" }); if (r.thumbnail) img.src = r.thumbnail; img.onerror = () => { img.removeAttribute("src"); }; return img; } },
+    { label: "投稿日時", sortKey: "timestamp", cell: (r) => r.timestamp.replaceAll("-", "/") },
+    { label: "投稿", cell: (r) => { const s = el("span"); const a = el("a", { href: r.permalink, target: "_blank", rel: "noopener" }, r.caption_head || "（キャプションなし）"); s.append(a, el("span", { class: "tag" }, r.type)); if (r.auto) s.append(el("span", { class: "tag" }, "自動投稿")); return s; } },
+    { label: "リーチ", num: true, sortKey: "reach", cell: n("reach") },
+    { label: "いいね", num: true, sortKey: "likes", cell: n("likes") },
+    { label: "保存", num: true, sortKey: "saved", cell: n("saved") },
+    { label: "シェア", num: true, sortKey: "shares", cell: n("shares") },
+    { label: "コメント", num: true, sortKey: "comments", cell: n("comments") },
+    { label: "プロフィール訪問", num: true, sortKey: "profile_visits", cell: n("profile_visits") },
+    { label: "保存率", num: true, sortKey: "save_rate", cell: (r) => fmtPct(r.save_rate) },
+    { label: "エンゲージメント率", num: true, sortKey: "eng_rate", cell: (r) => fmtPct(r.eng_rate) },
+  ];
+  box.append(table(cols, list, { sortKey: k, desc: postSort.desc, onSort: (key) => { postSort = { key, desc: postSort.key === key ? !postSort.desc : true }; renderPosts(rows); } }));
+  box.append(el("div", { class: "sub", style: "margin-top:8px" }, "保存率＝保存÷リーチ、エンゲージメント率＝インタラクション合計÷リーチ。プロフィール訪問が多い投稿ほど、Webサイトへの誘導に効いています。"));
+}
+
+const STATUS = {
+  "投稿済み": ["good", "✓"], "承認済み・投稿待ち": ["good", "●"], "承認待ち": ["warning", "!"], "画像待ち": ["warning", "!"],
+  "予約中": ["neutral", "…"], "期限切れ": ["serious", "!"], "エラー": ["critical", "×"], "停止中": ["critical", "×"],
+};
+function renderSchedule() {
+  const box = $("schedule"); box.replaceChildren();
+  const list = (DATA.schedule || []);
+  if (!list.length) { box.append(el("div", { class: "empty" }, "予約はありません。")); return; }
+  const cols = [
+    { label: "投稿日時", cell: (r) => r.datetime || "（日時未入力）" },
+    { label: "ステータス", cell: (r) => { const [cls, icon] = STATUS[r.status] || ["neutral", "…"]; const s = el("span", { class: `status ${cls}` }); s.append(el("i", { "aria-hidden": "true" }, icon), el("span", {}, r.status || "未処理")); return s; } },
+    { label: "メモ", cell: (r) => r.memo },
+    { label: "結果", cell: (r) => r.permalink ? el("a", { href: r.permalink, target: "_blank", rel: "noopener" }, "投稿を見る") : (r.note || "") },
+  ];
+  box.append(table(cols, list));
+}
+</script>
+</body>
+</html>
