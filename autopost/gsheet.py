@@ -36,14 +36,21 @@ class Google:
     """実際のGoogle APIに接続するクライアント。テストでは同じメソッドを持つ偽物に差し替える。"""
 
     def __init__(self, spreadsheet_id: str, credentials_json: str | None = None):
-        from google.oauth2.service_account import Credentials
         from googleapiclient.discovery import build
 
-        info = json.loads(credentials_json or os.environ["GOOGLE_SERVICE_ACCOUNT_JSON"])
-        creds = Credentials.from_service_account_info(info, scopes=[
+        scopes = [
             "https://www.googleapis.com/auth/spreadsheets",
             "https://www.googleapis.com/auth/drive.readonly",
-        ])
+        ]
+        key_json = credentials_json or os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip()
+        if key_json:
+            # サービスアカウントの鍵（JSON）を使う方式
+            from google.oauth2.service_account import Credentials
+            creds = Credentials.from_service_account_info(json.loads(key_json), scopes=scopes)
+        else:
+            # 鍵なし方式（GitHub Actions の google-github-actions/auth が用意した認証情報を使う）
+            import google.auth
+            creds, _ = google.auth.default(scopes=scopes)
         self.sheet_id = spreadsheet_id
         self.sheets = build("sheets", "v4", credentials=creds, cache_discovery=False).spreadsheets()
         self.drive = build("drive", "v3", credentials=creds, cache_discovery=False)
