@@ -107,17 +107,10 @@ def cover(photo: Path, title: str, brand: str, color: str) -> Image.Image:
     margin = 80
     font, lines = _fit_text(d, title, W - margin * 2, 3, 96, 60)
     line_h = int(font.size * 1.32)
-    y = H - 170 - line_h * len(lines)
-    d.rectangle([margin, y - 34, margin + 90, y - 26], fill=(255, 255, 255, 255))
+    y = H - 120 - line_h * len(lines)
     for line in lines:
         d.text((margin, y), line, font=font, fill=(255, 255, 255, 255))
         y += line_h
-
-    small = _font(32)
-    if brand:
-        d.text((margin, H - 110), brand, font=small, fill=(255, 255, 255, 230))
-    swipe = "スワイプ →"
-    d.text((W - margin - d.textlength(swipe, font=small), H - 110), swipe, font=small, fill=(255, 255, 255, 230))
     return im.convert("RGB")
 
 
@@ -176,7 +169,7 @@ def build_slides(sources: list[Path], out_dir: Path, *, cover_title: str, brand:
     room = 10 - (1 if cover_title else 0) - (1 if add_cta else 0)
     if cover_title and photos:
         images.append(cover(photos[0], cover_title, brand, color))
-        # 表紙に使った写真は2枚目以降にも入れる（写真そのものも見せる）
+        photos = photos[1:]  # 表紙に使った写真は2枚目以降には入れない
     images += [fit_photo(p) for p in photos[:room]]
     if add_cta:
         images.append(cta(brand, website_url, color))
