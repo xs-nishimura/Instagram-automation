@@ -175,7 +175,7 @@ def build_post_images(google, post: Post, config: dict, assets_by_id: dict, ig_f
 
     signature = {"sources": sources, "cover": post.cover_title, "color": design.get("color", ""),
                  "cta": bool(design.get("cta_slide", True)), "brand": brand.get("name", ""),
-                 "url": brand.get("website_url", ""), "v": 2}
+                 "url": brand.get("website_url", ""), "v": 3}
     manifest = post.public_dir / "source.json"
     if manifest.exists() and post.prepared_images():
         try:
