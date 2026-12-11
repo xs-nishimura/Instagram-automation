@@ -173,6 +173,11 @@ def write_tab(google, posts: list, assets_by_id: dict, candidates: list[dict], s
     google.write(f"'{TAB_SLIDES}'!A1:M1", [HEADER])
     if rows:
         google.write(f"'{TAB_SLIDES}'!A2:J{len(rows) + 1}", rows)
+        if hasattr(google, "set_checkboxes"):
+            try:  # 「外す」「おまかせで入れ替え」をチェックボックスにする
+                google.set_checkboxes(TAB_SLIDES, 5, 7, 1, len(rows) + 1)
+            except Exception as e:  # noqa: BLE001
+                print(f"△ チェックボックスを設定できませんでした - {e}")
     if cand_rows:
         google.write(f"'{TAB_SLIDES}'!L2:M{len(cand_rows) + 1}", cand_rows)
 

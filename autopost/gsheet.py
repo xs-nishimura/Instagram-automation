@@ -104,6 +104,17 @@ class Google:
     def clear(self, a1: str) -> None:
         self.sheets.values().clear(spreadsheetId=self.sheet_id, range=a1, body={}).execute(num_retries=3)
 
+    def set_checkboxes(self, tab: str, first_col: int, last_col: int, first_row: int, last_row: int) -> None:
+        """指定範囲をチェックボックスにする（列・行は0始まり、last は含まない）。"""
+        meta = self.sheets.get(spreadsheetId=self.sheet_id, fields="sheets.properties").execute(num_retries=3)
+        sid = next((s["properties"]["sheetId"] for s in meta.get("sheets", []) if s["properties"]["title"] == tab), None)
+        if sid is None:
+            return
+        rng = {"sheetId": sid, "startRowIndex": first_row, "endRowIndex": last_row,
+               "startColumnIndex": first_col, "endColumnIndex": last_col}
+        self.sheets.batchUpdate(spreadsheetId=self.sheet_id, body={"requests": [
+            {"setDataValidation": {"range": rng, "rule": {"condition": {"type": "BOOLEAN"}}}}]}).execute(num_retries=3)
+
     # --- ドライブ ---
     def list_images(self, folder_id: str) -> list[dict]:
         files, token = [], None
