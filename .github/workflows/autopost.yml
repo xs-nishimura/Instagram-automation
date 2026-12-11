@@ -59,7 +59,12 @@ jobs:
           mkdir -p public && touch public/.gitkeep
           git add public
           git diff --cached --quiet || git commit -m "投稿用の画像を更新"
-          git push
+          # 実行中にほかの更新が入っていても失敗しないよう、取り込んでから保存する
+          for i in 1 2 3; do
+            git pull --rebase -X theirs origin main && git push && break
+            sleep 10
+          done
+          git push   # 3回とも失敗したときはここでエラーにする
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Instagramへ投稿
