@@ -1,0 +1,38 @@
+{
+ "sources": [
+  {
+   "kind": "asset",
+   "id": "W-40e16e0c01"
+  },
+  {
+   "kind": "asset",
+   "id": "W-18091f6456"
+  },
+  {
+   "kind": "asset",
+   "id": "W-cedad7aed2"
+  },
+  {
+   "kind": "asset",
+   "id": "W-da6479d1fa"
+  },
+  {
+   "kind": "asset",
+   "id": "W-e45ca122f4"
+  },
+  {
+   "kind": "asset",
+   "id": "W-26b90e3799"
+  },
+  {
+   "kind": "asset",
+   "id": "W-f4b8a2277f"
+  }
+ ],
+ "cover": "描いたイメージを／タイルアートに",
+ "color": "#1F3864",
+ "cta": false,
+ "brand": "株式会社エクシィズ",
+ "url": "https://www.x-is.co.jp/",
+ "v": 4
+}
