@@ -76,12 +76,6 @@ class Post:
         return [a for a in self.get("素材ID").replace("、", ",").replace(" ", ",").split(",") if a.strip()]
 
     @property
-    def remove_numbers(self) -> list[int]:
-        """「外す写真（番号）」に書かれたスライド番号（例：「3, 5」→ [3, 5]）。"""
-        text = unicodedata.normalize("NFKC", self.get("外す写真（番号）"))
-        return sorted({int(n) for n in re.findall(r"\d+", text) if int(n) > 0})
-
-    @property
     def is_skip(self) -> bool:
         return self.memo.startswith("休み") or self.memo.startswith("お休み")
 

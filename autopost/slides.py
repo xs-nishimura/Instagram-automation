@@ -160,7 +160,7 @@ def preview_strip(slides: list[Path], out: Path, thumb_w: int = 240) -> Path:
         x = gap + i * (thumb_w + gap)
         with Image.open(p) as im:
             strip.paste(im.resize((thumb_w, thumb_h), Image.Resampling.LANCZOS), (x, gap))
-        # スライド番号（「外す写真（番号）」で指定するときの番号）
+        # スライド番号（「写真の入れ替え」タブの「順番」と同じ）
         d.ellipse([x + 8, gap + 8, x + 50, gap + 50], fill=(255, 255, 255), outline=(40, 40, 40), width=2)
         if num_font:
             label = str(i + 1)

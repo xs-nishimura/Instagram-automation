@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from . import gsheet
+from . import gsheet, slide_editor
 from .caption import generate_caption
 from .instagram import Instagram, InstagramError, setup_tokens
 from .posts import (ROOT, ST_APPROVED, ST_ERROR, ST_EXPIRED, ST_NEED_APPROVAL, ST_POSTED, ST_SCHEDULED,
@@ -54,7 +54,10 @@ def cmd_prepare(google, cfg: dict) -> int:
     max_attempts = cfg["posting"].get("max_attempts", 3)
     style_examples = None
     assets_by_id = None
+    candidates = None
     errors = 0
+    all_edits = slide_editor.read_edits(google)
+    slide_edits = {pid: e for pid, e in all_edits.items() if slide_editor.has_changes(e)}
 
     for post in sheet.load():
         if post.is_skip and not post.is_posted:
@@ -78,21 +81,26 @@ def cmd_prepare(google, cfg: dict) -> int:
         if post.scheduled_at > t + lead:
             _set(sheet, post, ステータス=ST_SCHEDULED)
             continue
-        if post.remove_numbers:
-            removed = post.remove_numbers
-            if post.folder_id:
-                _set(sheet, post, **{"外す写真（番号）": "",
-                                     "エラー・備考": "画像フォルダの写真は、フォルダから外してください"})
-            else:
-                keep = [a for i, a in enumerate(post.asset_ids, start=1) if i not in removed]
-                if keep:
-                    # 写真が変わるとキャプションの内容もずれるので、キャプションを作り直して承認を外す
-                    sheet.update(post, **{"素材ID": ",".join(keep), "外す写真（番号）": "", "キャプション": "",
-                                          "承認": False, "エラー・備考": ""})
-                    print(f"✂ {post.id}: スライド {', '.join(map(str, removed))} の写真を外しました")
-                else:
-                    _set(sheet, post, **{"外す写真（番号）": "",
-                                         "エラー・備考": "すべての写真は外せません（行を消すとAIが企画し直します）"})
+        if not post.folder_id and post.id in slide_edits and slide_edits[post.id]:
+            edits = slide_edits[post.id]
+            if assets_by_id is None:
+                assets_by_id = {a["素材ID"]: a for a in load_assets(google)}
+            if candidates is None:
+                candidates = _candidates(google, sheet, t)
+            new_ids, notes = slide_editor.apply_edits(post.asset_ids, edits, assets_by_id, candidates)
+            if not new_ids:
+                _set(sheet, post, **{"エラー・備考": "すべての写真は外せません（行を消すとAIが企画し直します）"})
+            elif new_ids != post.asset_ids:
+                memo = post.memo
+                if EDIT_NOTE not in memo:
+                    memo = (memo + "\n" if memo else "") + EDIT_NOTE
+                # 写真が変わるとキャプションの内容もずれるので、キャプションを作り直して承認を外す
+                sheet.update(post, **{"素材ID": ",".join(new_ids), "企画メモ": memo, "キャプション": "",
+                                      "承認": False, "エラー・備考": "写真の入れ替え：" + "、".join(notes)})
+                candidates = [c for c in candidates if c["素材ID"] not in new_ids]
+                print(f"✂ {post.id}: {'、'.join(notes)}")
+            elif notes:
+                _set(sheet, post, **{"エラー・備考": "写真の入れ替え：" + "、".join(notes)})
         if not post.folder_id and not post.asset_ids:
             _set(sheet, post, ステータス=ST_WAIT_IMAGES,
                  **{"エラー・備考": "素材IDか画像フォルダのURLを入れてください（行を消すとAIが企画し直します）"})
@@ -135,7 +143,34 @@ def cmd_prepare(google, cfg: dict) -> int:
         status = ST_APPROVED if (post.approved or cfg["posting"].get("auto_approve")) else ST_NEED_APPROVAL
         note = "" if post.attempts == 0 else post.get("エラー・備考")
         _set(sheet, post, ステータス=status, **{"エラー・備考": note})
+
+    _refresh_slide_tab(google, sheet, t, all_edits)
     return 1 if errors else 0
+
+
+EDIT_NOTE = "・写真を入れ替えたので、上の「何枚目」のメモより実際の写真の内容を優先してキャプションを書く"
+
+
+def _candidates(google, sheet: PostSheet, t) -> list[dict]:
+    from .planner import _usable_assets
+
+    return slide_editor.sort_candidates(_usable_assets(google, sheet.load(), t))
+
+
+def _refresh_slide_tab(google, sheet: PostSheet, t, edits_before: dict) -> None:
+    """「写真の入れ替え」タブを今の内容で書き直す。作業中に人が新しく入れた指示は消さない。"""
+    try:
+        if slide_editor.read_edits(google) != edits_before:
+            print("「写真の入れ替え」タブが実行中に編集されたため、次回に反映します")
+            return
+        posts = [p for p in sheet.load()
+                 if p.status in (ST_NEED_APPROVAL, ST_APPROVED) and not p.is_posted and not p.folder_id
+                 and p.asset_ids and p.prepared_images()]
+        posts.sort(key=lambda p: p.scheduled_at or t)
+        assets_by_id = {a["素材ID"]: a for a in load_assets(google)}
+        slide_editor.write_tab(google, posts, assets_by_id, _candidates(google, sheet, t), signature_hash)
+    except Exception as e:  # noqa: BLE001  このタブの失敗で投稿の準備を止めない
+        print(f"△ 「写真の入れ替え」タブを更新できませんでした - {e}")
 
 
 def _write_preview(google, sheet: PostSheet, post: Post) -> None:
