@@ -76,7 +76,8 @@ def _uses(a: dict) -> float:
         return 0.0
 
 
-def pick_similar(old: dict | None, post_assets: list[dict], candidates: list[dict], exclude: set[str]) -> dict | None:
+def pick_similar(old: dict | None, post_assets: list[dict], candidates: list[dict], exclude: set[str],
+                 liked: dict[str, int] | None = None) -> dict | None:
     """外す写真に近い写真を選ぶ（タグの重なり → 品質 → あまり使っていないもの）。"""
     old_tags = _tags(old) if old else set()
     theme = set().union(*(_tags(a) for a in post_assets)) if post_assets else set()
@@ -85,13 +86,23 @@ def pick_similar(old: dict | None, post_assets: list[dict], candidates: list[dic
         if c["素材ID"] in exclude:
             continue
         t = _tags(c)
-        score = 3 * len(t & old_tags) + len(t & theme) + _quality(c) - 0.5 * _uses(c)
+        score = 3 * len(t & old_tags) + len(t & theme) + _quality(c) - 0.5 * _uses(c) + 2 * (liked or {}).get(c["素材ID"], 0)
         if best_score is None or score > best_score:
             best, best_score = c, score
     return best
 
 
-def apply_edits(post_ids: list[str], edits: list[dict], assets_by_id: dict, candidates: list[dict]) -> tuple[list[str], list[str]]:
+def picked_ids(edits: list[dict]) -> set[str]:
+    out = set()
+    for e in edits:
+        m = ID_RE.search(e.get("pick") or "")
+        if m:
+            out.add(m.group(1))
+    return out
+
+
+def apply_edits(post_ids: list[str], edits: list[dict], assets_by_id: dict, candidates: list[dict],
+                liked: dict[str, int] | None = None) -> tuple[list[str], list[str]]:
     """指示を素材IDの並びに反映する。戻り値は（新しい並び, 人向けのメモ）。"""
     notes: list[str] = []
     by_asset = {e["asset"]: e for e in edits}
@@ -119,7 +130,7 @@ def apply_edits(post_ids: list[str], edits: list[dict], assets_by_id: dict, cand
                 new = None
         elif e["auto"]:
             post_assets = [assets_by_id[a] for a in post_ids if a in assets_by_id]
-            c = pick_similar(assets_by_id.get(aid), post_assets, candidates, used)
+            c = pick_similar(assets_by_id.get(aid), post_assets, candidates, used, liked)
             new = c["素材ID"] if c else None
             if not new:
                 notes.append(f"{i}枚目：入れ替えられる写真が見つかりませんでした")

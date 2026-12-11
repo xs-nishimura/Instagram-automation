@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root { --ink:#1f2937; --sub:#6b7280; --line:#e5e7eb; --bg:#f6f7f9; --brand:#1F3864; --ok:#15803d; --warn:#b45309; --ng:#b91c1c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif; color:var(--ink); background:var(--bg); font-size:14px; }
+  header { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid var(--line); padding:10px 16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0 auto 0 0; }
+  button { font:inherit; border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 12px; cursor:pointer; }
+  button:hover:not(:disabled) { background:#f3f4f6; }
+  button:disabled { opacity:.45; cursor:default; }
+  button.primary { background:var(--brand); color:#fff; border-color:var(--brand); }
+  button.primary:hover:not(:disabled) { background:#162a4d; }
+  button.good { background:var(--ok); color:#fff; border-color:var(--ok); }
+  button.small { padding:3px 8px; font-size:12px; border-radius:6px; }
+  .tabs { display:flex; gap:4px; padding:12px 16px 0; max-width:1100px; margin:0 auto; }
+  .tabs button { border-radius:8px 8px 0 0; border-bottom:none; }
+  .tabs button.on { background:var(--brand); color:#fff; }
+  main { max-width:1100px; margin:0 auto; padding:0 16px 60px; }
+  .banner { margin:12px 0; padding:10px 14px; border-radius:8px; background:#eef2ff; border:1px solid #c7d2fe; display:none; }
+  .banner.show { display:block; }
+  .banner.err { background:#fef2f2; border-color:#fecaca; color:var(--ng); }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; margin:14px 0; padding:16px; }
+  .card h2 { font-size:17px; margin:0; }
+  .head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .badge { font-size:12px; padding:2px 8px; border-radius:999px; background:#f3f4f6; color:var(--sub); }
+  .badge.wait { background:#fef3c7; color:var(--warn); }
+  .badge.ok { background:#dcfce7; color:var(--ok); }
+  .badge.ng { background:#fee2e2; color:var(--ng); }
+  .grow { flex:1; }
+  .note { background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:6px 10px; margin:8px 0; color:var(--warn); font-size:13px; }
+  .label { font-size:12px; color:var(--sub); margin:12px 0 4px; }
+  .row { display:flex; gap:8px; align-items:center; }
+  input[type=text], textarea { width:100%; font:inherit; border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  textarea { min-height:220px; line-height:1.6; resize:vertical; }
+  .strip { display:flex; gap:10px; overflow-x:auto; padding:4px 2px 8px; }
+  .slide { flex:0 0 170px; }
+  .slide .img { position:relative; width:170px; aspect-ratio:4/5; background:#e5e7eb; border-radius:8px; overflow:hidden; border:2px solid transparent; }
+  .slide .img img { width:100%; height:100%; object-fit:cover; display:block; }
+  .slide .num { position:absolute; left:6px; top:6px; background:#fff; border-radius:999px; width:24px; height:24px; text-align:center; line-height:24px; font-size:12px; font-weight:bold; box-shadow:0 1px 2px rgba(0,0,0,.2); }
+  .slide .mark { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; color:#fff; font-weight:bold; font-size:15px; padding:8px; }
+  .slide.removed .img { border-color:var(--ng); } .slide.removed .mark { background:rgba(185,28,28,.55); }
+  .slide.auto .img { border-color:var(--warn); } .slide.auto .mark { background:rgba(180,83,9,.5); }
+  .slide.picked .img { border-color:var(--ok); }
+  .slide .picked-thumb { position:absolute; right:6px; bottom:6px; width:70px; height:70px; border:3px solid #fff; border-radius:6px; object-fit:cover; box-shadow:0 1px 4px rgba(0,0,0,.4); }
+  .slide .desc { font-size:11px; color:var(--sub); height:32px; overflow:hidden; margin:4px 0; }
+  .slide .ctl { display:flex; gap:4px; flex-wrap:wrap; }
+  .pending { display:none; margin-top:6px; padding:8px 10px; border-radius:8px; background:#f0fdf4; border:1px solid #bbf7d0; align-items:center; gap:8px; flex-wrap:wrap; }
+  .pending.show { display:flex; }
+  .preview { max-width:100%; border-radius:8px; border:1px solid var(--line); }
+  .approve { margin-top:14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .approve button { padding:10px 18px; font-size:15px; }
+  details { margin-top:10px; } summary { cursor:pointer; color:var(--sub); font-size:13px; }
+  pre { white-space:pre-wrap; font:inherit; font-size:13px; background:#f9fafb; padding:8px; border-radius:8px; margin:6px 0 0; }
+  .empty { text-align:center; color:var(--sub); padding:40px; }
+  .count { font-size:12px; color:var(--sub); }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; z-index:10; }
+  .modal.show { display:block; }
+  .modal .box { background:#fff; max-width:960px; margin:40px auto; border-radius:12px; padding:16px; max-height:calc(100vh - 80px); overflow:auto; }
+  .gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; margin-top:10px; }
+  .gallery .item { border:2px solid var(--line); border-radius:8px; overflow:hidden; cursor:pointer; background:#fff; }
+  .gallery .item:hover { border-color:var(--brand); }
+  .gallery img { width:100%; aspect-ratio:1; object-fit:cover; display:block; background:#e5e7eb; }
+  .gallery .cap { font-size:11px; padding:4px 6px; height:44px; overflow:hidden; color:var(--sub); }
+  .readonly .edit-only { display:none !important; }
+  .spin { display:inline-block; width:12px; height:12px; border:2px solid #c7d2fe; border-top-color:var(--brand); border-radius:50%; animation:sp 1s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>📷 Instagram 投稿管理</h1>
+  <span id="who" class="count"></span>
+  <button onclick="load()">🔄 最新にする</button>
+</header>
+<div class="tabs">
+  <button id="tab-plan" class="on" onclick="showTab('plan')">これからの投稿</button>
+  <button id="tab-done" onclick="showTab('done')">投稿済み</button>
+</div>
+<main>
+  <div id="banner" class="banner"></div>
+  <div id="list"><div class="empty"><span class="spin"></span>読み込み中…</div></div>
+</main>
+
+<div id="modal" class="modal" onclick="if(event.target===this)closeGallery()">
+  <div class="box">
+    <div class="row"><b class="grow">入れ替える写真を選んでください</b><button onclick="closeGallery()">閉じる</button></div>
+    <div id="gallery" class="gallery"></div>
+  </div>
+</div>
+
+<script>
+let DATA = null, TAB = 'plan';
+const ST = {};          // 投稿ごとの編集中の状態 { order:[assetId], edits:{assetId:{remove,auto,pick}} }
+let galleryTarget = null, polling = null;
+
+function call(fn, ...args) {
+  return new Promise((ok, ng) => google.script.run.withSuccessHandler(ok).withFailureHandler(ng)[fn](...args));
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function banner(msg, err, spin) {
+  const b = document.getElementById('banner');
+  b.className = 'banner' + (msg ? ' show' : '') + (err ? ' err' : '');
+  b.innerHTML = (spin ? '<span class="spin"></span>' : '') + (msg || '');
+}
+function fail(e) { banner('エラー：' + esc(e && e.message || e), true); }
+
+const WD = ['日','月','火','水','木','金','土'];
+function niceDate(s) {
+  const m = String(s).match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})\s+(\d{1,2}):(\d{2})/);
+  if (!m) return s || '（日時未設定）';
+  const d = new Date(+m[1], +m[2]-1, +m[3]);
+  return `${+m[2]}/${+m[3]}（${WD[d.getDay()]}）${m[4]}:${m[5]}`;
+}
+function badge(p) {
+  const s = p.status || '';
+  let cls = '';
+  if (p.posted) cls = 'ok';
+  else if (/承認待ち|画像待ち/.test(s)) cls = 'wait';
+  else if (/エラー|期限切れ|停止/.test(s)) cls = 'ng';
+  else if (/承認済み/.test(s)) cls = 'ok';
+  return `<span class="badge ${cls}">${esc(p.posted ? '投稿済み' : (s || '準備中'))}</span>`;
+}
+
+async function load() {
+  try {
+    DATA = await call('getData');
+    document.body.classList.toggle('readonly', !DATA.canEdit);
+    document.getElementById('who').textContent = (DATA.user || '') + (DATA.canEdit ? '' : '（見るだけ）');
+    render();
+  } catch (e) { fail(e); }
+}
+
+function showTab(t) {
+  TAB = t;
+  document.getElementById('tab-plan').classList.toggle('on', t === 'plan');
+  document.getElementById('tab-done').classList.toggle('on', t === 'done');
+  render();
+}
+
+function render() {
+  const list = document.getElementById('list');
+  let posts = DATA.posts.filter(p => TAB === 'done' ? p.posted : !p.posted);
+  if (TAB === 'done') posts = posts.reverse().slice(0, 20);
+  if (!posts.length) { list.innerHTML = '<div class="empty">表示する投稿はありません</div>'; return; }
+  list.innerHTML = posts.map(cardHtml).join('');
+}
+
+function state(p) {
+  if (!ST[p.id]) ST[p.id] = { order: p.slides.map(s => s.assetId), edits: {} };
+  return ST[p.id];
+}
+function changes(p) {
+  const st = state(p);
+  const moved = st.order.some((a, i) => p.slides[i] && p.slides[i].assetId !== a);
+  return Object.values(st.edits).filter(e => e.remove || e.auto || e.pick).length + (moved ? 1 : 0);
+}
+
+function cardHtml(p) {
+  const st = state(p);
+  const bySlide = {}; p.slides.forEach(s => bySlide[s.assetId] = s);
+  const cand = {}; DATA.candidates.forEach(c => cand[c.id] = c);
+  let slides = '';
+  if (p.slides.length) {
+    slides = '<div class="strip">' + st.order.map((aid, i) => {
+      const s = bySlide[aid], e = st.edits[aid] || {};
+      const cls = e.remove ? 'removed' : e.pick ? 'picked' : e.auto ? 'auto' : '';
+      const mark = e.remove ? '外す' : e.auto && !e.pick ? 'おまかせで<br>入れ替え' : '';
+      const pk = e.pick && cand[e.pick] ? `<img class="picked-thumb" src="${esc(cand[e.pick].thumb)}" title="${esc(cand[e.pick].label)}">` : '';
+      return `<div class="slide ${cls}">
+        <div class="img"><img src="${esc(s.url)}" loading="lazy"><span class="num">${i + 1}</span>${mark ? `<div class="mark">${mark}</div>` : ''}${pk}</div>
+        <div class="desc">${i === 0 ? '【表紙】' : ''}${esc(s.desc)}</div>
+        <div class="ctl edit-only">
+          <button class="small" title="前へ" onclick="move('${p.id}',${i},-1)" ${i === 0 ? 'disabled' : ''}>◀</button>
+          <button class="small" title="後ろへ" onclick="move('${p.id}',${i},1)" ${i === st.order.length - 1 ? 'disabled' : ''}>▶</button>
+          <button class="small" onclick="toggle('${p.id}','${aid}','remove')">${e.remove ? '戻す' : '外す'}</button>
+          <button class="small" onclick="toggle('${p.id}','${aid}','auto')">${e.auto ? 'やめる' : 'おまかせ'}</button>
+          <button class="small" onclick="openGallery('${p.id}','${aid}')">${e.pick ? '選び直す' : '選ぶ'}</button>
+        </div></div>`;
+    }).join('') + '</div>';
+    const n = changes(p);
+    slides += `<div class="pending edit-only ${n ? 'show' : ''}">変更 ${n} 件 <span class="grow"></span>
+      <button onclick="resetEdits('${p.id}')">元に戻す</button>
+      <button class="primary" onclick="applyEdits('${p.id}')">この内容で作り直す（2〜3分）</button></div>`;
+  } else if (p.preview) {
+    slides = `<img class="preview" src="${esc(p.preview)}">`;
+  } else {
+    slides = '<div class="count">スライドは投稿日の3日前ごろに自動で作られます。</div>';
+  }
+
+  const canApprove = !!p.caption && !p.posted && (p.slides.length || p.preview);
+  const approve = p.posted
+    ? (p.url ? `<a href="${esc(p.url)}" target="_blank">Instagramで見る ↗</a>` : '')
+    : `<div class="approve edit-only">${p.approved
+        ? `<button class="good" onclick="approve('${p.id}',false)">✓ 承認済み</button><span class="count">予定時刻に自動で投稿されます（押すと取り消し）</span>`
+        : `<button class="primary" onclick="approve('${p.id}',true)" ${canApprove ? '' : 'disabled'}>この内容で承認する</button><span class="count">${canApprove ? '承認すると予定時刻に自動で投稿されます' : 'キャプションとスライドができると承認できます'}</span>`}</div>`;
+
+  return `<div class="card" id="c-${p.id}">
+    <div class="head"><h2>${esc(niceDate(p.date))}</h2>${badge(p)}<span class="grow"></span></div>
+    ${p.note && !p.posted ? `<div class="note">${esc(p.note)}</div>` : ''}
+    <div class="label">表紙の文字（「／」で改行）</div>
+    <div class="row"><input type="text" id="cv-${p.id}" value="${esc(p.cover)}" ${DATA.canEdit && !p.posted ? '' : 'readonly'} oninput="dirty('${p.id}','cv')">
+      <button class="edit-only" id="cvb-${p.id}" disabled onclick="saveCover('${p.id}')">保存して作り直す</button></div>
+    <div class="label">スライド</div>${slides}
+    <div class="label">キャプション <span class="count" id="cc-${p.id}">${(p.caption || '').length} / 2200字</span></div>
+    ${p.caption || DATA.canEdit
+      ? `<textarea id="cp-${p.id}" ${DATA.canEdit && !p.posted ? '' : 'readonly'} oninput="dirty('${p.id}','cp')" placeholder="（まだありません。スライドができるとAIが書きます）">${esc(p.caption)}</textarea>`
+      : '<div class="count">まだありません</div>'}
+    ${!p.posted ? `<div class="row edit-only" style="margin-top:6px">
+      <button id="cpb-${p.id}" disabled onclick="saveCaption('${p.id}')">キャプションを保存</button>
+      <button onclick="regenerate('${p.id}')" ${p.caption ? '' : 'disabled'}>AIに書き直してもらう</button></div>` : ''}
+    ${approve}
+    ${p.memo ? `<details><summary>企画メモ（AIが考えた狙い）</summary><pre>${esc(p.memo)}</pre></details>` : ''}
+  </div>`;
+}
+
+function rerender(id) {
+  const p = DATA.posts.find(x => x.id === id);
+  const el = document.getElementById('c-' + id);
+  if (p && el) el.outerHTML = cardHtml(p);
+}
+function move(id, i, d) {
+  const o = state(DATA.posts.find(x => x.id === id)).order;
+  [o[i], o[i + d]] = [o[i + d], o[i]];
+  rerender(id);
+}
+function toggle(id, aid, key) {
+  const st = state(DATA.posts.find(x => x.id === id));
+  const e = st.edits[aid] = st.edits[aid] || {};
+  const on = !e[key];
+  e.remove = e.auto = false; e.pick = '';
+  e[key] = on;
+  rerender(id);
+}
+function resetEdits(id) { delete ST[id]; rerender(id); }
+function dirty(id, kind) {
+  document.getElementById(kind + 'b-' + id).disabled = false;
+  if (kind === 'cp') document.getElementById('cc-' + id).textContent = document.getElementById('cp-' + id).value.length + ' / 2200字';
+}
+
+function openGallery(id, aid) {
+  galleryTarget = { id, aid };
+  const used = new Set(state(DATA.posts.find(x => x.id === id)).order);
+  document.getElementById('gallery').innerHTML = DATA.candidates.filter(c => c.id && !used.has(c.id)).map(c =>
+    `<div class="item" onclick="pick('${c.id}')">${c.thumb ? `<img src="${esc(c.thumb)}" loading="lazy">` : '<img>'}<div class="cap">${esc(c.label)}</div></div>`).join('')
+    || '<div class="count">選べる写真がありません</div>';
+  document.getElementById('modal').classList.add('show');
+}
+function closeGallery() { document.getElementById('modal').classList.remove('show'); }
+function pick(cid) {
+  const { id, aid } = galleryTarget;
+  const st = state(DATA.posts.find(x => x.id === id));
+  st.edits[aid] = { pick: cid };
+  closeGallery();
+  rerender(id);
+}
+
+async function applyEdits(id) {
+  const p = DATA.posts.find(x => x.id === id), st = state(p);
+  const edits = p.slides.map(s => {
+    const e = st.edits[s.assetId] || {};
+    return { assetId: s.assetId, order: st.order.indexOf(s.assetId) + 1, remove: !!e.remove, auto: !!e.auto, pick: e.pick || '' };
+  });
+  if (edits.every(e => e.remove)) { banner('すべての写真は外せません', true); return; }
+  try {
+    banner('変更を送っています…', false, true);
+    await call('saveSlideEdits', id, edits);
+    delete ST[id];
+    startPolling('スライドとキャプションを作り直しています（2〜3分）。終わると自動で表示が新しくなります。作り直したあとは承認が外れるので、確認して承認してください。');
+  } catch (e) { fail(e); }
+}
+async function saveCover(id) {
+  try {
+    await call('saveCover', id, document.getElementById('cv-' + id).value);
+    startPolling('表紙を作り直しています（2〜3分）。');
+  } catch (e) { fail(e); }
+}
+async function saveCaption(id) {
+  try {
+    banner('保存しています…', false, true);
+    DATA = Object.assign(DATA, await call('saveCaption', id, document.getElementById('cp-' + id).value));
+    banner('キャプションを保存しました');
+    render();
+  } catch (e) { fail(e); }
+}
+async function regenerate(id) {
+  if (!confirm('今のキャプションを消して、AIに書き直してもらいますか？（承認も外れます）')) return;
+  try {
+    await call('regenerateCaption', id);
+    startPolling('AIがキャプションを書き直しています（2〜3分）。');
+  } catch (e) { fail(e); }
+}
+async function approve(id, on) {
+  try {
+    banner(on ? '承認しています…' : '取り消しています…', false, true);
+    DATA = Object.assign(DATA, await call('setApproved', id, on));
+    banner(on ? '承認しました。予定時刻に自動で投稿されます。' : '承認を取り消しました。');
+    render();
+  } catch (e) { fail(e); }
+}
+
+function startPolling(msg) {
+  const since = Date.now() - 60 * 1000;
+  banner(msg, false, true);
+  clearInterval(polling);
+  let tries = 0;
+  polling = setInterval(async () => {
+    tries++;
+    try {
+      const r = await call('getRunStatus');
+      if (r && new Date(r.created).getTime() >= since && r.status === 'completed') {
+        clearInterval(polling);
+        await load();
+        banner(r.conclusion === 'success' ? '新しい内容になりました。確認してください。'
+          : `処理でエラーが出ました。<a href="${esc(r.url)}" target="_blank">記録を見る</a>`, r.conclusion !== 'success');
+      }
+    } catch (e) { /* 次の確認で再試行 */ }
+    if (tries > 40) { clearInterval(polling); banner('時間がかかっています。少し待ってから「最新にする」を押してください。'); }
+  }, 15000);
+}
+
+load();
+</script>
+</body>
+</html>

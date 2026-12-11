@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from . import gsheet, slide_editor
+from . import feedback, gsheet, slide_editor
 from .caption import generate_caption
 from .instagram import Instagram, InstagramError, setup_tokens
 from .posts import (ROOT, ST_APPROVED, ST_ERROR, ST_EXPIRED, ST_NEED_APPROVAL, ST_POSTED, ST_SCHEDULED,
@@ -87,7 +87,9 @@ def cmd_prepare(google, cfg: dict) -> int:
                 assets_by_id = {a["素材ID"]: a for a in load_assets(google)}
             if candidates is None:
                 candidates = _candidates(google, sheet, t)
-            new_ids, notes = slide_editor.apply_edits(post.asset_ids, edits, assets_by_id, candidates)
+            liked = feedback.scores(feedback.load(google))
+            before_ids = post.asset_ids
+            new_ids, notes = slide_editor.apply_edits(post.asset_ids, edits, assets_by_id, candidates, liked)
             if not new_ids:
                 _set(sheet, post, **{"エラー・備考": "すべての写真は外せません（行を消すとAIが企画し直します）"})
             elif new_ids != post.asset_ids:
@@ -98,6 +100,7 @@ def cmd_prepare(google, cfg: dict) -> int:
                 sheet.update(post, **{"素材ID": ",".join(new_ids), "企画メモ": memo, "キャプション": "",
                                       "承認": False, "エラー・備考": "写真の入れ替え：" + "、".join(notes)})
                 candidates = [c for c in candidates if c["素材ID"] not in new_ids]
+                feedback.record(google, post, before_ids, new_ids, slide_editor.picked_ids(edits), assets_by_id, t)
                 print(f"✂ {post.id}: {'、'.join(notes)}")
             elif notes:
                 _set(sheet, post, **{"エラー・備考": "写真の入れ替え：" + "、".join(notes)})

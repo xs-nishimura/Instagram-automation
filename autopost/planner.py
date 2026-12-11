@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 
 import anthropic
 
+from . import feedback
 from .assets import load_assets, mark_used
 from .gsheet import COL, POST_COLUMNS, TAB_MEDIA, TAB_PAGES, TAB_POSTS
 from .posts import Post
@@ -72,6 +73,7 @@ def _parse_date(text: str):
 
 def _usable_assets(google, posts: list[Post], t: datetime) -> list[dict]:
     reserved = {a for p in posts if not p.is_posted for a in p.asset_ids}
+    reserved |= feedback.excluded(feedback.load(google))  # 担当者に何度も外された写真は使わない
     usable = []
     for a in load_assets(google):
         if a["使用可"].strip().upper() not in ("TRUE", "はい", "✓"):
@@ -157,7 +159,7 @@ def plan(google, cfg: dict, posts: list[Post], t: datetime) -> list[list]:
 
 # 反応が良かった過去の投稿（キャプション冒頭｜リーチ｜保存｜プロフィール訪問）
 {chr(10).join(f"- {r[2][:60]}｜{r[3]}｜{r[7]}｜{r[9]}" for r in top) or "（データなし）"}
-"""
+{feedback.prompt_section(feedback.load(google))}"""
     client = anthropic.Anthropic()
     ai = cfg.get("ai", {})
     response = client.beta.messages.create(
