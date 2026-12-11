@@ -78,6 +78,21 @@ def cmd_prepare(google, cfg: dict) -> int:
         if post.scheduled_at > t + lead:
             _set(sheet, post, ステータス=ST_SCHEDULED)
             continue
+        if post.remove_numbers:
+            removed = post.remove_numbers
+            if post.folder_id:
+                _set(sheet, post, **{"外す写真（番号）": "",
+                                     "エラー・備考": "画像フォルダの写真は、フォルダから外してください"})
+            else:
+                keep = [a for i, a in enumerate(post.asset_ids, start=1) if i not in removed]
+                if keep:
+                    # 写真が変わるとキャプションの内容もずれるので、キャプションを作り直して承認を外す
+                    sheet.update(post, **{"素材ID": ",".join(keep), "外す写真（番号）": "", "キャプション": "",
+                                          "承認": False, "エラー・備考": ""})
+                    print(f"✂ {post.id}: スライド {', '.join(map(str, removed))} の写真を外しました")
+                else:
+                    _set(sheet, post, **{"外す写真（番号）": "",
+                                         "エラー・備考": "すべての写真は外せません（行を消すとAIが企画し直します）"})
         if not post.folder_id and not post.asset_ids:
             _set(sheet, post, ステータス=ST_WAIT_IMAGES,
                  **{"エラー・備考": "素材IDか画像フォルダのURLを入れてください（行を消すとAIが企画し直します）"})
@@ -295,6 +310,7 @@ def main(google_factory=gsheet.connect) -> int:
     if args.cmd == "setup-token":
         return cmd_setup_token()
     google = google_factory()
+    gsheet.sync_post_columns(google)
     if args.cmd == "check":
         return cmd_check(google)
     cfg = load_config(google)

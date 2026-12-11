@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 import anthropic
 
 from .assets import load_assets, mark_used
-from .gsheet import POST_COLUMNS, TAB_MEDIA, TAB_PAGES, TAB_POSTS
+from .gsheet import COL, POST_COLUMNS, TAB_MEDIA, TAB_PAGES, TAB_POSTS
 from .posts import Post
 
 WEEKDAY_NAMES = "月火水木金土日"
@@ -101,7 +101,7 @@ def _text(value: str) -> str:
 def _write_rows(google, rows: list[list]) -> None:
     """空いている行（承認のチェックボックスだけの行）に上から書き込む。
     チェックボックスが1000行目まで入っているので、末尾への追記は使わない。"""
-    last = chr(ord("A") + len(POST_COLUMNS) - 1)
+    last = COL[POST_COLUMNS[-1]]
     existing = google.read(f"'{TAB_POSTS}'!A2:{last}")
     approve = POST_COLUMNS.index("承認")
     free = [i for i, r in enumerate(existing, start=2)

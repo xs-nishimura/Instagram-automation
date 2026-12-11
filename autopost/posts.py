@@ -7,7 +7,9 @@ prepare がスライド画像とキャプションを作ります。人は内容
 from __future__ import annotations
 
 import json
+import re
 import secrets
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -72,6 +74,12 @@ class Post:
     @property
     def asset_ids(self) -> list[str]:
         return [a for a in self.get("素材ID").replace("、", ",").replace(" ", ",").split(",") if a.strip()]
+
+    @property
+    def remove_numbers(self) -> list[int]:
+        """「外す写真（番号）」に書かれたスライド番号（例：「3, 5」→ [3, 5]）。"""
+        text = unicodedata.normalize("NFKC", self.get("外す写真（番号）"))
+        return sorted({int(n) for n in re.findall(r"\d+", text) if int(n) > 0})
 
     @property
     def is_skip(self) -> bool:
@@ -144,6 +152,8 @@ class PostSheet:
     def update(self, post: Post, **cells) -> None:
         row = self._row_of(post)
         for name, value in cells.items():
+            if name not in COL:  # シートにない列（古いシート）は書かない
+                continue
             self.g.write(f"'{TAB_POSTS}'!{COL[name]}{row}", [[value]], raw=True)
             post.values[name] = value if isinstance(value, str) else str(value).upper()
 
@@ -175,7 +185,7 @@ def build_post_images(google, post: Post, config: dict, assets_by_id: dict, ig_f
 
     signature = {"sources": sources, "cover": post.cover_title, "color": design.get("color", ""),
                  "cta": bool(design.get("cta_slide", True)), "brand": brand.get("name", ""),
-                 "url": brand.get("website_url", ""), "v": 3}
+                 "url": brand.get("website_url", ""), "v": 4}
     manifest = post.public_dir / "source.json"
     if manifest.exists() and post.prepared_images():
         try:

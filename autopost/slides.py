@@ -151,9 +151,20 @@ def preview_strip(slides: list[Path], out: Path, thumb_w: int = 240) -> Path:
     thumb_h = int(thumb_w * H / W)
     gap = 10
     strip = Image.new("RGB", (len(slides) * (thumb_w + gap) + gap, thumb_h + gap * 2), (255, 255, 255))
+    d = ImageDraw.Draw(strip)
+    try:
+        num_font = _font(26)
+    except RuntimeError:
+        num_font = None
     for i, p in enumerate(slides):
+        x = gap + i * (thumb_w + gap)
         with Image.open(p) as im:
-            strip.paste(im.resize((thumb_w, thumb_h), Image.Resampling.LANCZOS), (gap + i * (thumb_w + gap), gap))
+            strip.paste(im.resize((thumb_w, thumb_h), Image.Resampling.LANCZOS), (x, gap))
+        # スライド番号（「外す写真（番号）」で指定するときの番号）
+        d.ellipse([x + 8, gap + 8, x + 50, gap + 50], fill=(255, 255, 255), outline=(40, 40, 40), width=2)
+        if num_font:
+            label = str(i + 1)
+            d.text((x + 29 - d.textlength(label, font=num_font) / 2, gap + 12), label, font=num_font, fill=(20, 20, 20))
     strip.save(out, "JPEG", quality=85, optimize=True)
     return out
 

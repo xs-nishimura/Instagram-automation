@@ -16,9 +16,38 @@ TAB_ASSETS = "素材"
 TAB_PAGES = "Webサイト"
 
 # 投稿予約シートの列（A列から）
-POST_COLUMNS = ["投稿日時", "プレビュー（全スライド）", "表紙の文字", "キャプション", "承認", "ステータス",
-                "企画メモ", "素材ID", "画像フォルダ（任意）", "投稿URL", "投稿した日時", "エラー・備考", "管理ID"]
-COL = {name: chr(ord("A") + i) for i, name in enumerate(POST_COLUMNS)}
+POST_COLUMNS = ["投稿日時", "プレビュー（全スライド）", "外す写真（番号）", "表紙の文字", "キャプション", "承認",
+                "ステータス", "企画メモ", "素材ID", "画像フォルダ（任意）", "投稿URL", "投稿した日時", "エラー・備考", "管理ID"]
+
+
+def col_letter(i: int) -> str:
+    """0始まりの列番号を A, B, …, Z, AA … に変換する。"""
+    s = ""
+    i += 1
+    while i:
+        i, r = divmod(i - 1, 26)
+        s = chr(ord("A") + r) + s
+    return s
+
+
+COL = {name: col_letter(i) for i, name in enumerate(POST_COLUMNS)}
+
+
+def sync_post_columns(google) -> None:
+    """実際のシートの見出し行に合わせて列の位置を決め直す。
+    チームが列を追加・並べ替えても、ツールのバージョンとシートの列がずれても壊れないようにする。"""
+    try:
+        header = google.read(f"'{TAB_POSTS}'!1:1")
+    except Exception:  # noqa: BLE001
+        return
+    names = [str(h).strip() for h in (header[0] if header else [])]
+    while names and not names[-1]:
+        names.pop()
+    if "管理ID" not in names or "投稿日時" not in names:
+        return
+    POST_COLUMNS[:] = names
+    COL.clear()
+    COL.update({n: col_letter(i) for i, n in enumerate(names) if n})
 
 FOLDER_RE = re.compile(r"(?:folders/|[?&]id=)([\w-]{10,})")
 
