@@ -27,11 +27,12 @@ SETTING_KEYS = {
     "承認なしで投稿する": ("posting", "auto_approve"),
     "テーマカラー": ("design", "color"),
     "最後にWebサイト案内の画像を付ける": ("design", "cta_slide"),
+    "表紙の写真に文字を入れる": ("design", "cover_text"),
     "素材フォルダ": ("assets", "drive_folder"),
 }
 
 WEEKDAYS = "月火水木金土日"
-BOOL_KEYS = ("include_url_in_caption", "auto_approve", "cta_slide")
+BOOL_KEYS = ("include_url_in_caption", "auto_approve", "cta_slide", "cover_text")
 INT_KEYS = ("max_total", "caption_lead_days", "plan_days")
 
 DEFAULTS = {
@@ -40,7 +41,7 @@ DEFAULTS = {
     "hashtags": {"fixed": [], "max_total": 0},
     "posting": {"caption_lead_days": 7, "weekdays": [0, 2, 4], "time": "11:45", "plan_days": 7,
                 "auto_approve": False},
-    "design": {"color": "#1F3864", "cta_slide": True},
+    "design": {"color": "#1F3864", "cta_slide": True, "cover_text": True},
     "assets": {"drive_folder": "", "max_pages": 60, "instagram_posts": 60},
 }
 

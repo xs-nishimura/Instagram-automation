@@ -177,7 +177,9 @@ def build_post_images(google, post: Post, config: dict, assets_by_id: dict, ig_f
     if not sources:
         return []
 
-    signature = {"sources": sources, "cover": post.cover_title, "color": design.get("color", ""),
+    # 「表紙の写真に文字を入れる」がいいえのときは、写真に文字を入れない（表紙の文字は企画のテーマとしてだけ使う）
+    cover_text = post.cover_title if design.get("cover_text", True) else ""
+    signature = {"sources": sources, "cover": cover_text, "color": design.get("color", ""),
                  "cta": bool(design.get("cta_slide", True)), "brand": brand.get("name", ""),
                  "url": brand.get("website_url", ""), "v": 4}
     manifest = post.public_dir / "source.json"
@@ -202,7 +204,7 @@ def build_post_images(google, post: Post, config: dict, assets_by_id: dict, ig_f
             fetch_asset(row, google, ig, dest)
         local.append(dest)
 
-    out = build_slides(local, post.public_dir, cover_title=post.cover_title, brand=brand.get("name", ""),
+    out = build_slides(local, post.public_dir, cover_title=cover_text, brand=brand.get("name", ""),
                        website_url=brand.get("website_url", ""), color=design.get("color", "#1F3864"),
                        add_cta=bool(design.get("cta_slide", True)))
     manifest.write_text(json.dumps(signature, ensure_ascii=False, indent=1), encoding="utf-8")
