@@ -58,6 +58,7 @@ def cmd_prepare(google, cfg: dict) -> int:
     errors = 0
     all_edits = slide_editor.read_edits(google)
     slide_edits = {pid: e for pid, e in all_edits.items() if slide_editor.has_changes(e)}
+    photo_adds = slide_editor.read_adds(google)
 
     for post in sheet.load():
         if post.is_skip and not post.is_posted:
@@ -81,15 +82,25 @@ def cmd_prepare(google, cfg: dict) -> int:
         if post.scheduled_at > t + lead:
             _set(sheet, post, ステータス=ST_SCHEDULED)
             continue
-        if not post.folder_id and post.id in slide_edits and slide_edits[post.id]:
-            edits = slide_edits[post.id]
+        edits = slide_edits.get(post.id) or []
+        adds = photo_adds.get(post.id) or []
+        if post.folder_id and adds:
+            slide_editor.mark_adds(google, {a["row"]: "反映できず（画像フォルダで作る投稿のため）" for a in adds})
+        elif edits or adds:
             if assets_by_id is None:
                 assets_by_id = {a["素材ID"]: a for a in load_assets(google)}
             if candidates is None:
                 candidates = _candidates(google, sheet, t)
             liked = feedback.scores(feedback.load(google))
             before_ids = post.asset_ids
-            new_ids, notes = slide_editor.apply_edits(post.asset_ids, edits, assets_by_id, candidates, liked)
+            new_ids, notes = (slide_editor.apply_edits(post.asset_ids, edits, assets_by_id, candidates, liked)
+                              if edits else (list(post.asset_ids), []))
+            picked = slide_editor.picked_ids(edits)
+            if adds and new_ids:
+                new_ids, add_notes, results = slide_editor.apply_adds(new_ids, adds, assets_by_id, candidates, liked)
+                notes += add_notes
+                picked |= {x for x in new_ids if x not in before_ids}
+                slide_editor.mark_adds(google, results)
             if not new_ids:
                 _set(sheet, post, **{"エラー・備考": "すべての写真は外せません（行を消すとAIが企画し直します）"})
             elif new_ids != post.asset_ids:
@@ -98,12 +109,12 @@ def cmd_prepare(google, cfg: dict) -> int:
                     memo = (memo + "\n" if memo else "") + EDIT_NOTE
                 # 写真が変わるとキャプションの内容もずれるので、キャプションを作り直して承認を外す
                 sheet.update(post, **{"素材ID": ",".join(new_ids), "企画メモ": memo, "キャプション": "",
-                                      "承認": False, "エラー・備考": "写真の入れ替え：" + "、".join(notes)})
+                                      "承認": False, "エラー・備考": "写真の変更：" + "、".join(notes)})
                 candidates = [c for c in candidates if c["素材ID"] not in new_ids]
-                feedback.record(google, post, before_ids, new_ids, slide_editor.picked_ids(edits), assets_by_id, t)
+                feedback.record(google, post, before_ids, new_ids, picked, assets_by_id, t)
                 print(f"✂ {post.id}: {'、'.join(notes)}")
             elif notes:
-                _set(sheet, post, **{"エラー・備考": "写真の入れ替え：" + "、".join(notes)})
+                _set(sheet, post, **{"エラー・備考": "写真の変更：" + "、".join(notes)})
         if not post.folder_id and not post.asset_ids:
             _set(sheet, post, ステータス=ST_WAIT_IMAGES,
                  **{"エラー・備考": "素材IDか画像フォルダのURLを入れてください（行を消すとAIが企画し直します）"})

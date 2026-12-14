@@ -13,7 +13,7 @@ import os
 import re
 import unicodedata
 
-from .gsheet import TAB_SLIDES
+from .gsheet import TAB_ADDS, TAB_SLIDES
 
 HEADER = ["投稿日時", "表紙の文字", "順番", "スライド", "写真の内容", "外す", "おまかせで入れ替え",
           "この写真に入れ替え", "管理ID", "素材ID", "", "入れ替え候補の写真", "候補の名前（コピー用）"]
@@ -195,3 +195,69 @@ def write_tab(google, posts: list, assets_by_id: dict, candidates: list[dict], s
 
 def sort_candidates(candidates: list[dict]) -> list[dict]:
     return sorted(candidates, key=lambda c: (-_quality(c), _uses(c)))
+
+
+# ---------------------------------------------------------------- 写真の追加（Webアプリから）
+ADD_HEADER = ["日時", "管理ID", "種類", "素材ID", "依頼した人", "状態"]
+ADD_UPLOAD, ADD_AUTO, ADD_PICK = "アップロード", "おまかせ", "選択"
+MAX_SLIDES = 10  # Instagramのカルーセルは10枚まで
+
+
+def read_adds(google) -> dict[str, list[dict]]:
+    """「写真の追加依頼」タブの、まだ反映していない依頼を 管理ID ごとに返す。"""
+    try:
+        rows = google.read(f"'{TAB_ADDS}'!A2:F{MAX_ROWS * 5}")
+    except Exception:  # noqa: BLE001  タブがまだ無いとき
+        return {}
+    out: dict[str, list[dict]] = {}
+    for i, r in enumerate(rows, start=2):
+        r = list(r) + [""] * (6 - len(r))
+        if not r[1].strip() or r[5].strip():
+            continue
+        out.setdefault(r[1].strip(), []).append({"row": i, "kind": r[2].strip(), "asset": r[3].strip()})
+    return out
+
+
+def apply_adds(post_ids: list[str], adds: list[dict], assets_by_id: dict, candidates: list[dict],
+               liked: dict[str, int] | None = None) -> tuple[list[str], list[str], dict[int, str]]:
+    """追加の依頼を最後のスライドとして足す。戻り値は（新しい並び, 人向けのメモ, 依頼の行→結果）。"""
+    ids = list(post_ids)
+    notes: list[str] = []
+    results: dict[int, str] = {}
+    for a in adds:
+        if len(ids) >= MAX_SLIDES:
+            results[a["row"]] = f"反映できず（{MAX_SLIDES}枚まで）"
+            msg = f"写真は{MAX_SLIDES}枚までのため、追加できなかった写真があります"
+            if msg not in notes:
+                notes.append(msg)
+            continue
+        new = None
+        if a["kind"] == ADD_AUTO:
+            post_assets = [assets_by_id[x] for x in ids if x in assets_by_id]
+            c = pick_similar(None, post_assets, candidates, set(ids), liked)
+            new = c["素材ID"] if c else None
+            if not new:
+                results[a["row"]] = "反映できず（合う写真がありません）"
+                notes.append("おまかせで追加できる写真が見つかりませんでした")
+                continue
+        else:
+            new = a["asset"]
+            if new not in assets_by_id:
+                results[a["row"]] = "反映できず（写真が見つかりません）"
+                notes.append("追加した写真が素材の一覧に見つかりませんでした")
+                continue
+            if new in ids:
+                results[a["row"]] = "反映済み（すでに入っています）"
+                continue
+        ids.append(new)
+        results[a["row"]] = f"反映済み（{len(ids)}枚目）"
+        notes.append(f"{len(ids)}枚目に写真を追加しました")
+    return ids, notes, results
+
+
+def mark_adds(google, results: dict[int, str]) -> None:
+    for row, text in results.items():
+        try:
+            google.write(f"'{TAB_ADDS}'!F{row}", [[text]])
+        except Exception as e:  # noqa: BLE001
+            print(f"△ 追加依頼の状態を書けませんでした - {e}")
