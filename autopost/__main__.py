@@ -59,6 +59,10 @@ def cmd_prepare(google, cfg: dict) -> int:
     all_edits = slide_editor.read_edits(google)
     slide_edits = {pid: e for pid, e in all_edits.items() if slide_editor.has_changes(e)}
     photo_adds = slide_editor.read_adds(google)
+    # 「ストックする投稿数」の分は、投稿日が先でもスライドとキャプションまで作っておく
+    from .planner import stock_posts
+    stock_n = int(cfg["posting"].get("stock", 0) or 0)
+    stock_ids = {p.id for p in stock_posts(sheet.load(), t)[:stock_n] if p.id} if stock_n > 0 else set()
 
     for post in sheet.load():
         if post.is_skip and not post.is_posted:
@@ -79,8 +83,20 @@ def cmd_prepare(google, cfg: dict) -> int:
             _set(sheet, post, ステータス=ST_EXPIRED,
                  **{"エラー・備考": "予定時刻を大きく過ぎたため投稿しませんでした。投稿する場合は日時を変更してください"})
             continue
-        if post.scheduled_at > t + lead:
+        if post.scheduled_at > t + lead and post.id not in stock_ids:
             _set(sheet, post, ステータス=ST_SCHEDULED)
+            # 先の投稿でも、すでにスライドを作ってあるものは設定の変更（表紙の文字なし など）に合わせて作り直す
+            if post.prepared_images() and (post.asset_ids or post.folder_id):
+                if assets_by_id is None:
+                    assets_by_id = {a["素材ID"]: a for a in load_assets(google)}
+                before = signature_hash(post)
+                try:
+                    build_post_images(google, post, cfg, assets_by_id, instagram)
+                    if signature_hash(post) != before:
+                        _write_preview(google, sheet, post)
+                        print(f"▣ {post.id}: 設定に合わせてスライドを作り直しました")
+                except Exception as e:  # noqa: BLE001  先の投稿なので、失敗しても次回また試す
+                    print(f"△ {post.id}: スライドを作り直せませんでした - {e}")
             continue
         edits = slide_edits.get(post.id) or []
         adds = photo_adds.get(post.id) or []

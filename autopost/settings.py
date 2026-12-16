@@ -24,6 +24,7 @@ SETTING_KEYS = {
     "投稿する曜日": ("posting", "weekdays"),
     "投稿時刻": ("posting", "time"),
     "企画する日数（先の何日分）": ("posting", "plan_days"),
+    "ストックする投稿数": ("posting", "stock"),
     "承認なしで投稿する": ("posting", "auto_approve"),
     "テーマカラー": ("design", "color"),
     "最後にWebサイト案内の画像を付ける": ("design", "cta_slide"),
@@ -33,13 +34,13 @@ SETTING_KEYS = {
 
 WEEKDAYS = "月火水木金土日"
 BOOL_KEYS = ("include_url_in_caption", "auto_approve", "cta_slide", "cover_text")
-INT_KEYS = ("max_total", "caption_lead_days", "plan_days")
+INT_KEYS = ("max_total", "caption_lead_days", "plan_days", "stock")
 
 DEFAULTS = {
     "brand": {"name": "", "website_url": "", "description": "", "target_audience": "", "tone": ""},
     "traffic": {"cta_style": "プロフィールのリンクからWebサイトへ誘導する", "include_url_in_caption": False},
     "hashtags": {"fixed": [], "max_total": 0},
-    "posting": {"caption_lead_days": 7, "weekdays": [0, 2, 4], "time": "11:45", "plan_days": 7,
+    "posting": {"caption_lead_days": 7, "weekdays": [0, 2, 4], "time": "11:45", "plan_days": 7, "stock": 0,
                 "auto_approve": False},
     "design": {"color": "#1F3864", "cta_slide": True, "cover_text": True},
     "assets": {"drive_folder": "", "max_pages": 60, "instagram_posts": 60},

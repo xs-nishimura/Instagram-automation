@@ -51,13 +51,28 @@ SYSTEM = """あなたは日本のBtoB／BtoC企業のInstagram運用を任され
 - 素材一覧と会社情報にない事実（価格、実績数、受賞など）を企画メモに書かない。"""
 
 
-def _slots(cfg: dict, t: datetime) -> list[datetime]:
+def stock_posts(posts: list[Post], t: datetime) -> list[Post]:
+    """これから投稿する予定の投稿（投稿済み・お休みを除く）を日時順に。"""
+    return sorted((p for p in posts if p.scheduled_at and p.scheduled_at > t and not p.is_posted and not p.is_skip),
+                  key=lambda p: p.scheduled_at)
+
+
+def _slots(cfg: dict, t: datetime, posts: list[Post] | None = None) -> list[datetime]:
+    """企画する投稿日。「ストックする投稿数」があれば、これからの投稿がその数になるまで先の投稿日を埋める。"""
     p = cfg["posting"]
     hh, mm = (int(x) for x in p.get("time", "11:45").split(":"))
+    posts = posts or []
+    taken = {x.scheduled_at.date() for x in posts if x.scheduled_at}
+    stock = int(p.get("stock", 0) or 0)
+    need = stock - len(stock_posts(posts, t)) if stock > 0 else None
+    days = 180 if stock > 0 else int(p.get("plan_days", 7)) + 1
     out = []
-    for d in range(int(p.get("plan_days", 7)) + 1):
+    for d in range(days):
+        if need is not None and len(out) >= need:
+            break
         day = (t + timedelta(days=d)).replace(hour=hh, minute=mm, second=0, microsecond=0)
-        if day.weekday() in p.get("weekdays", [0, 2, 4]) and day > t + timedelta(hours=MIN_LEAD_HOURS):
+        if (day.weekday() in p.get("weekdays", [0, 2, 4]) and day > t + timedelta(hours=MIN_LEAD_HOURS)
+                and day.date() not in taken):
             out.append(day)
     return out
 
@@ -118,8 +133,7 @@ def _write_rows(google, rows: list[list]) -> None:
 
 def plan(google, cfg: dict, posts: list[Post], t: datetime) -> list[list]:
     """空いている投稿日を企画して、追加した行を返す。"""
-    taken = {p.scheduled_at.date() for p in posts if p.scheduled_at}
-    slots = [s for s in _slots(cfg, t) if s.date() not in taken]
+    slots = _slots(cfg, t, posts)
     if not slots:
         return []
     assets = _usable_assets(google, posts, t)
