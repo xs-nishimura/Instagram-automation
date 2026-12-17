@@ -48,6 +48,8 @@ SYSTEM = """あなたは日本のBtoB／BtoC企業のInstagram運用を任され
 - 表紙の文字は、フィードで指が止まる短い言葉にする（全角22字以内、2行に分けたいところに「／」）。
 - 誘導先は Webサイトのページ一覧から、テーマに一番合うページを選ぶ。
 - 直近の投稿とテーマや写真が重ならないようにし、複数の投稿を企画するときは切り口を変える。
+- 同じ製品・シリーズ・ブランド（例：TEGONE、ギヤマンモザイク、WA-KEI など）は、直近12投稿で1回までにする。
+  「直近の投稿でよく使ったページ」の写真は使わず、まだ紹介していない製品・ブランド・事例を優先して、扱う題材を散らす。
 - 反応が良かった過去の投稿の傾向は参考にする。
 - 素材一覧と会社情報にない事実（価格、実績数、受賞など）を企画メモに書かない。
 - 「ブログ記事」の一覧がある場合、企画する投稿の3つに1つ程度は、ブログ記事を元にした投稿にする。
@@ -56,9 +58,14 @@ SYSTEM = """あなたは日本のBtoB／BtoC企業のInstagram運用を任され
 - 季節感を出す。投稿日の季節に合う事例や素材を優先して選び、企画の半分以上は季節を感じられるものにする。
   季節の目安：春（3〜5月）＝明るい色、新生活・開業の店舗やオフィス／夏（6〜8月）＝リゾート、プール、水景、涼しげな青や白／
   秋（9〜11月）＝土ものの質感、茶系や深い色、和の空間／冬（12〜2月）＝温泉・浴室・スパ、温かみのある色や素材、暖かな照明の空間。
-  ただし、季節に合う写真が素材一覧にない場合は無理に合わせない。直近の投稿と同じ季節テーマを続けすぎない。
+  季節と逆のテーマは企画しない（冬にプール・リゾート・水遊び、夏に温泉や暖かさを押し出す企画 など）。
+  季節に合う写真が少ない場合は、季節を問わないテーマ（選び方のコツ、製造のこだわり など）にする。直近の投稿と同じ季節テーマを続けすぎない。
   その記事に使われている写真を中心に選び、記事の要点をInstagram向けに短く伝え、誘導先はその記事のURLにする。
   「最近Instagramで紹介したブログ記事」に載っている記事は使わない。"""
+
+
+def norm_page(u: str) -> str:
+    return (u or "").split("?")[0].rstrip("/")
 
 
 def _season(d: datetime) -> str:
@@ -156,7 +163,17 @@ def plan(google, cfg: dict, posts: list[Post], t: datetime) -> list[list]:
     by_id = {a["素材ID"]: a for a in assets}
 
     pages = google.read(f"'{TAB_PAGES}'!A2:C")
-    recent = sorted((p for p in posts if p.scheduled_at), key=lambda p: p.scheduled_at)[-12:]
+    recent = sorted((p for p in posts if p.scheduled_at and not p.is_skip), key=lambda p: p.scheduled_at)[-12:]
+    # 直近の投稿で使った写真の中身と掲載ページ（同じ製品・ブランドばかりにならないように）
+    all_assets = {a["素材ID"]: a for a in load_assets(google)}
+
+    def used_desc(p):
+        return " / ".join(all_assets[x]["説明"][:25] for x in p.asset_ids if x in all_assets)[:200]
+    page_count = {}
+    for p in recent:
+        for pg in {norm_page(all_assets[x]["掲載ページ"]) for x in p.asset_ids if x in all_assets}:
+            page_count[pg] = page_count.get(pg, 0) + 1
+    busy_pages = sorted((n, pg) for pg, n in page_count.items() if n >= 2)[::-1]
     media = google.read(f"'{TAB_MEDIA}'!A2:J")
 
     def score(r):
@@ -205,7 +222,10 @@ def plan(google, cfg: dict, posts: list[Post], t: datetime) -> list[list]:
 {chr(10).join(f"- {a['素材ID']}｜{a['説明']}｜{a['タグ']}｜{a['品質']}｜{a['使用回数'] or 0}｜{a['掲載ページ'][:80]}" for a in assets[:300])}
 
 # 直近の投稿（重ならないように）
-{chr(10).join(f"- {p.scheduled_at:%m/%d} {_label(p)}" for p in recent) or "（なし）"}
+{chr(10).join(f"- {p.scheduled_at:%m/%d} {_label(p)}｜写真：{used_desc(p)}" for p in recent) or "（なし）"}
+
+# 直近の投稿でよく使ったページ（このページの写真・製品は今回は避ける）
+{chr(10).join(f"- {pg}（{n}投稿）" for n, pg in busy_pages) or "（なし）"}
 
 # 反応が良かった過去の投稿（キャプション冒頭｜リーチ｜保存｜プロフィール訪問）
 {chr(10).join(f"- {r[2][:60]}｜{r[3]}｜{r[7]}｜{r[9]}" for r in top) or "（データなし）"}
