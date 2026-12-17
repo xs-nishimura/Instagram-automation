@@ -25,6 +25,7 @@ SETTING_KEYS = {
     "投稿時刻": ("posting", "time"),
     "企画する日数（先の何日分）": ("posting", "plan_days"),
     "ストックする投稿数": ("posting", "stock"),
+    "お休みの期間": ("posting", "off_days"),
     "紹介しないブログ記事": ("traffic", "blog_exclude"),
     "承認なしで投稿する": ("posting", "auto_approve"),
     "テーマカラー": ("design", "color"),
@@ -43,7 +44,7 @@ DEFAULTS = {
                 "blog_exclude": ""},
     "hashtags": {"fixed": [], "max_total": 0},
     "posting": {"caption_lead_days": 7, "weekdays": [0, 2, 4], "time": "11:45", "plan_days": 7, "stock": 0,
-                "auto_approve": False},
+                "auto_approve": False, "off_days": ""},
     "design": {"color": "#1F3864", "cta_slide": True, "cover_text": True},
     "assets": {"drive_folder": "", "max_pages": 60, "instagram_posts": 60},
 }

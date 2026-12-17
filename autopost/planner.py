@@ -78,6 +78,45 @@ def stock_posts(posts: list[Post], t: datetime) -> list[Post]:
                   key=lambda p: p.scheduled_at)
 
 
+def _md(text: str, year=None):
+    """「2026/12/28」「12/28」などを (年 or None, 月, 日) に。"""
+    m = re.match(r"\s*(?:(\d{4})\s*[/\-.年]\s*)?(\d{1,2})\s*[/\-.月]\s*(\d{1,2})\s*日?\s*$", text or "")
+    if not m:
+        return None
+    return (int(m.group(1)) if m.group(1) else None, int(m.group(2)), int(m.group(3)))
+
+
+def off_ranges(text: str) -> list:
+    """「お休みの期間」を読む。例：「2026/12/28〜2027/1/5」「12/28〜1/5」（年なし＝毎年）「8/13」。
+    複数あるときは改行・カンマ・読点で区切る。"""
+    out = []
+    for item in re.split(r"[\n,、，;]+", text or ""):
+        item = item.strip()
+        if not item:
+            continue
+        parts = re.split(r"\s*(?:〜|～|~|から)\s*", item)
+        a = _md(parts[0])
+        b = _md(parts[1]) if len(parts) > 1 else a
+        if a and b:
+            out.append((a, b))
+    return out
+
+
+def is_off(day, ranges) -> bool:
+    for (ay, am, ad), (by, bm, bd) in ranges:
+        if ay and by:  # 年つき：その期間だけ
+            try:
+                if datetime(ay, am, ad).date() <= day <= datetime(by, bm, bd).date():
+                    return True
+            except ValueError:
+                continue
+        else:  # 年なし：毎年（年をまたぐ期間もOK）
+            k, s, e = (day.month, day.day), (am, ad), (bm, bd)
+            if (s <= k <= e) if s <= e else (k >= s or k <= e):
+                return True
+    return False
+
+
 def _slots(cfg: dict, t: datetime, posts: list[Post] | None = None) -> list[datetime]:
     """企画する投稿日。「ストックする投稿数」があれば、これからの投稿がその数になるまで先の投稿日を埋める。"""
     p = cfg["posting"]
@@ -85,6 +124,7 @@ def _slots(cfg: dict, t: datetime, posts: list[Post] | None = None) -> list[date
     posts = posts or []
     taken = {x.scheduled_at.date() for x in posts if x.scheduled_at}
     stock = int(p.get("stock", 0) or 0)
+    off = off_ranges(p.get("off_days", ""))
     need = stock - len(stock_posts(posts, t)) if stock > 0 else None
     days = 180 if stock > 0 else int(p.get("plan_days", 7)) + 1
     out = []
@@ -93,7 +133,7 @@ def _slots(cfg: dict, t: datetime, posts: list[Post] | None = None) -> list[date
             break
         day = (t + timedelta(days=d)).replace(hour=hh, minute=mm, second=0, microsecond=0)
         if (day.weekday() in p.get("weekdays", [0, 2, 4]) and day > t + timedelta(hours=MIN_LEAD_HOURS)
-                and day.date() not in taken):
+                and day.date() not in taken and not is_off(day.date(), off)):
             out.append(day)
     return out
 
