@@ -11,7 +11,7 @@ import anthropic
 
 from . import feedback
 from .assets import load_assets, mark_used
-from .gsheet import COL, POST_COLUMNS, TAB_MEDIA, TAB_PAGES, TAB_POSTS
+from .gsheet import COL, POST_COLUMNS, TAB_MEDIA, TAB_PAGES, TAB_POSTS, TAB_REJECTS
 from .posts import Post
 
 WEEKDAY_NAMES = "月火水木金土日"
@@ -61,7 +61,9 @@ SYSTEM = """あなたは日本のBtoB／BtoC企業のInstagram運用を任され
   季節と逆のテーマは企画しない（冬にプール・リゾート・水遊び、夏に温泉や暖かさを押し出す企画 など）。
   季節に合う写真が少ない場合は、季節を問わないテーマ（選び方のコツ、製造のこだわり など）にする。直近の投稿と同じ季節テーマを続けすぎない。
   その記事に使われている写真を中心に選び、記事の要点をInstagram向けに短く伝え、誘導先はその記事のURLにする。
-  「最近Instagramで紹介したブログ記事」に載っている記事は使わない。"""
+  「最近Instagramで紹介したブログ記事」に載っている記事は使わない。
+- 「担当者がボツにした企画」は、同じテーマ・切り口・写真の組み合わせで企画し直さない。
+  ボツの理由が書かれていれば、その理由を今後の企画全体の方針として必ず守る（キャプションの書き方への指摘なら、企画メモに書き方の注意として入れる）。"""
 
 
 def norm_page(u: str) -> str:
@@ -115,6 +117,20 @@ def is_off(day, ranges) -> bool:
             if (s <= k <= e) if s <= e else (k >= s or k <= e):
                 return True
     return False
+
+
+def load_rejects(google, n: int = 20) -> list[str]:
+    """Webアプリでボツにされた企画（日時｜投稿日時｜表紙の文字｜テーマ｜素材ID｜理由｜ボツにした人｜管理ID）"""
+    try:
+        rows = google.read(f"'{TAB_REJECTS}'!A2:F")
+    except Exception:
+        return []
+    out = []
+    for r in reversed([r for r in rows if len(r) >= 3][-n:]):
+        r = list(r) + [""] * 6
+        reason = r[5].strip() or "（理由なし）"
+        out.append(f"- {r[1][:10]}「{r[2].replace(chr(10), ' ')}」テーマ：{r[3][:120]}｜写真：{r[4][:120]}｜理由：{reason[:300]}")
+    return out
 
 
 def _slots(cfg: dict, t: datetime, posts: list[Post] | None = None) -> list[datetime]:
@@ -215,6 +231,7 @@ def plan(google, cfg: dict, posts: list[Post], t: datetime) -> list[list]:
             page_count[pg] = page_count.get(pg, 0) + 1
     busy_pages = sorted((n, pg) for pg, n in page_count.items() if n >= 2)[::-1]
     media = google.read(f"'{TAB_MEDIA}'!A2:J")
+    rejects = load_rejects(google)
 
     def score(r):
         try:
@@ -266,6 +283,9 @@ def plan(google, cfg: dict, posts: list[Post], t: datetime) -> list[list]:
 
 # 直近の投稿でよく使ったページ（このページの写真・製品は今回は避ける）
 {chr(10).join(f"- {pg}（{n}投稿）" for n, pg in busy_pages) or "（なし）"}
+
+# 担当者がボツにした企画（新しい順。同じ方向で企画しない・理由は今後の方針として守る）
+{chr(10).join(rejects) or "（なし）"}
 
 # 反応が良かった過去の投稿（キャプション冒頭｜リーチ｜保存｜プロフィール訪問）
 {chr(10).join(f"- {r[2][:60]}｜{r[3]}｜{r[7]}｜{r[9]}" for r in top) or "（データなし）"}

@@ -17,6 +17,7 @@ TAB_PAGES = "Webサイト"
 TAB_SLIDES = "写真の入れ替え"
 TAB_FEEDBACK = "写真の好み（学習）"
 TAB_ADDS = "写真の追加依頼"
+TAB_REJECTS = "ボツの記録"
 
 # 投稿予約シートの列（A列から）
 POST_COLUMNS = ["投稿日時", "プレビュー（全スライド）", "表紙の文字", "キャプション", "承認",
