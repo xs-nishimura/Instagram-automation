@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from . import feedback, gsheet, slide_editor
+from . import feedback, gsheet, photo_picker, slide_editor
 from .caption import generate_caption
 from .instagram import Instagram, InstagramError, setup_tokens
 from .posts import (ROOT, ST_APPROVED, ST_ERROR, ST_EXPIRED, ST_NEED_APPROVAL, ST_POSTED, ST_SCHEDULED,
@@ -108,12 +108,13 @@ def cmd_prepare(google, cfg: dict) -> int:
             if candidates is None:
                 candidates = _candidates(google, sheet, t)
             liked = feedback.scores(feedback.load(google))
+            chooser = photo_picker.make_chooser(post, cfg, candidates, liked)
             before_ids = post.asset_ids
-            new_ids, notes = (slide_editor.apply_edits(post.asset_ids, edits, assets_by_id, candidates, liked)
+            new_ids, notes = (slide_editor.apply_edits(post.asset_ids, edits, assets_by_id, candidates, liked, chooser)
                               if edits else (list(post.asset_ids), []))
             picked = slide_editor.picked_ids(edits)
             if adds and new_ids:
-                new_ids, add_notes, results = slide_editor.apply_adds(new_ids, adds, assets_by_id, candidates, liked)
+                new_ids, add_notes, results = slide_editor.apply_adds(new_ids, adds, assets_by_id, candidates, liked, chooser)
                 notes += add_notes
                 picked |= {x for x in new_ids if x not in before_ids}
                 slide_editor.mark_adds(google, results)

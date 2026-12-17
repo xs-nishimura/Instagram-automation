@@ -2,7 +2,7 @@
 
 1行＝スライド1枚。人がするのは次のどれかだけです。
   - 「外す」にチェック                → その写真を外す
-  - 「おまかせで入れ替え」にチェック  → AIの分類（タグ）が近い別の写真に自動で入れ替える
+  - 「おまかせで入れ替え」にチェック  → 投稿のテーマ・季節・ほかの写真に合う別の写真をAIが選んで入れ替える
   - 「この写真に入れ替え」で写真を選ぶ → 右側の「入れ替え候補」の写真に入れ替える
   - 「順番」の数字を書き換える        → 並べ替える（1にした写真が表紙になります）
 次の自動実行（1時間ごと）でスライドとキャプションを作り直し、このタブも新しい内容に書き換わります。
@@ -76,20 +76,26 @@ def _uses(a: dict) -> float:
         return 0.0
 
 
-def pick_similar(old: dict | None, post_assets: list[dict], candidates: list[dict], exclude: set[str],
-                 liked: dict[str, int] | None = None) -> dict | None:
-    """外す写真に近い写真を選ぶ（タグの重なり → 品質 → あまり使っていないもの）。"""
+def rank_similar(old: dict | None, post_assets: list[dict], candidates: list[dict], exclude: set[str],
+                 liked: dict[str, int] | None = None) -> list[dict]:
+    """外す写真に近い順に並べる（タグの重なり → 品質 → あまり使っていないもの）。"""
     old_tags = _tags(old) if old else set()
     theme = set().union(*(_tags(a) for a in post_assets)) if post_assets else set()
-    best, best_score = None, None
+    scored = []
     for c in candidates:
         if c["素材ID"] in exclude:
             continue
         t = _tags(c)
         score = 3 * len(t & old_tags) + len(t & theme) + _quality(c) - 0.5 * _uses(c) + 2 * (liked or {}).get(c["素材ID"], 0)
-        if best_score is None or score > best_score:
-            best, best_score = c, score
-    return best
+        scored.append((score, c))
+    scored.sort(key=lambda x: -x[0])
+    return [c for _, c in scored]
+
+
+def pick_similar(old: dict | None, post_assets: list[dict], candidates: list[dict], exclude: set[str],
+                 liked: dict[str, int] | None = None) -> dict | None:
+    ranked = rank_similar(old, post_assets, candidates, exclude, liked)
+    return ranked[0] if ranked else None
 
 
 def picked_ids(edits: list[dict]) -> set[str]:
@@ -101,9 +107,15 @@ def picked_ids(edits: list[dict]) -> set[str]:
     return out
 
 
+def _default_chooser(candidates, liked):
+    return lambda old, post_assets, exclude: pick_similar(old, post_assets, candidates, exclude, liked)
+
+
 def apply_edits(post_ids: list[str], edits: list[dict], assets_by_id: dict, candidates: list[dict],
-                liked: dict[str, int] | None = None) -> tuple[list[str], list[str]]:
-    """指示を素材IDの並びに反映する。戻り値は（新しい並び, 人向けのメモ）。"""
+                liked: dict[str, int] | None = None, chooser=None) -> tuple[list[str], list[str]]:
+    """指示を素材IDの並びに反映する。戻り値は（新しい並び, 人向けのメモ）。
+    chooser(外す写真, 投稿の写真, 除外ID) で「おまかせ」の写真を選ぶ（なければタグの近さで選ぶ）。"""
+    chooser = chooser or _default_chooser(candidates, liked)
     notes: list[str] = []
     by_asset = {e["asset"]: e for e in edits}
     used = set(post_ids)
@@ -129,8 +141,8 @@ def apply_edits(post_ids: list[str], edits: list[dict], assets_by_id: dict, cand
                 notes.append(f"{i}枚目：選んだ写真はすでにこの投稿に入っているため、そのままにしました")
                 new = None
         elif e["auto"]:
-            post_assets = [assets_by_id[a] for a in post_ids if a in assets_by_id]
-            c = pick_similar(assets_by_id.get(aid), post_assets, candidates, used, liked)
+            post_assets = [assets_by_id[a] for a in post_ids if a in assets_by_id and a != aid]
+            c = chooser(assets_by_id.get(aid), post_assets, used)
             new = c["素材ID"] if c else None
             if not new:
                 notes.append(f"{i}枚目：入れ替えられる写真が見つかりませんでした")
@@ -219,8 +231,9 @@ def read_adds(google) -> dict[str, list[dict]]:
 
 
 def apply_adds(post_ids: list[str], adds: list[dict], assets_by_id: dict, candidates: list[dict],
-               liked: dict[str, int] | None = None) -> tuple[list[str], list[str], dict[int, str]]:
+               liked: dict[str, int] | None = None, chooser=None) -> tuple[list[str], list[str], dict[int, str]]:
     """追加の依頼を最後のスライドとして足す。戻り値は（新しい並び, 人向けのメモ, 依頼の行→結果）。"""
+    chooser = chooser or _default_chooser(candidates, liked)
     ids = list(post_ids)
     notes: list[str] = []
     results: dict[int, str] = {}
@@ -234,7 +247,7 @@ def apply_adds(post_ids: list[str], adds: list[dict], assets_by_id: dict, candid
         new = None
         if a["kind"] == ADD_AUTO:
             post_assets = [assets_by_id[x] for x in ids if x in assets_by_id]
-            c = pick_similar(None, post_assets, candidates, set(ids), liked)
+            c = chooser(None, post_assets, set(ids))
             new = c["素材ID"] if c else None
             if not new:
                 results[a["row"]] = "反映できず（合う写真がありません）"
