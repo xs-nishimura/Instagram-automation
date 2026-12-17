@@ -25,6 +25,7 @@ SETTING_KEYS = {
     "投稿時刻": ("posting", "time"),
     "企画する日数（先の何日分）": ("posting", "plan_days"),
     "ストックする投稿数": ("posting", "stock"),
+    "紹介しないブログ記事": ("traffic", "blog_exclude"),
     "承認なしで投稿する": ("posting", "auto_approve"),
     "テーマカラー": ("design", "color"),
     "最後にWebサイト案内の画像を付ける": ("design", "cta_slide"),
@@ -38,7 +39,8 @@ INT_KEYS = ("max_total", "caption_lead_days", "plan_days", "stock")
 
 DEFAULTS = {
     "brand": {"name": "", "website_url": "", "description": "", "target_audience": "", "tone": ""},
-    "traffic": {"cta_style": "プロフィールのリンクからWebサイトへ誘導する", "include_url_in_caption": False},
+    "traffic": {"cta_style": "プロフィールのリンクからWebサイトへ誘導する", "include_url_in_caption": False,
+                "blog_exclude": ""},
     "hashtags": {"fixed": [], "max_total": 0},
     "posting": {"caption_lead_days": 7, "weekdays": [0, 2, 4], "time": "11:45", "plan_days": 7, "stock": 0,
                 "auto_approve": False},

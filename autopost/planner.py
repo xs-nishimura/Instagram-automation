@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import secrets
 from datetime import datetime, timedelta
 
@@ -48,7 +49,20 @@ SYSTEM = """あなたは日本のBtoB／BtoC企業のInstagram運用を任され
 - 誘導先は Webサイトのページ一覧から、テーマに一番合うページを選ぶ。
 - 直近の投稿とテーマや写真が重ならないようにし、複数の投稿を企画するときは切り口を変える。
 - 反応が良かった過去の投稿の傾向は参考にする。
-- 素材一覧と会社情報にない事実（価格、実績数、受賞など）を企画メモに書かない。"""
+- 素材一覧と会社情報にない事実（価格、実績数、受賞など）を企画メモに書かない。
+- 「ブログ記事」の一覧がある場合、企画する投稿の3つに1つ程度は、ブログ記事を元にした投稿にする。
+  ただし、イベント・展示会の報告や出展のお知らせ、特定の案件（施工事例・物件）を紹介する記事は元にしない。
+  素材の特徴、選び方、技術、製造の工程など、時期や案件に左右されない内容の記事だけを使う。
+- 季節感を出す。投稿日の季節に合う事例や素材を優先して選び、企画の半分以上は季節を感じられるものにする。
+  季節の目安：春（3〜5月）＝明るい色、新生活・開業の店舗やオフィス／夏（6〜8月）＝リゾート、プール、水景、涼しげな青や白／
+  秋（9〜11月）＝土ものの質感、茶系や深い色、和の空間／冬（12〜2月）＝温泉・浴室・スパ、温かみのある色や素材、暖かな照明の空間。
+  ただし、季節に合う写真が素材一覧にない場合は無理に合わせない。直近の投稿と同じ季節テーマを続けすぎない。
+  その記事に使われている写真を中心に選び、記事の要点をInstagram向けに短く伝え、誘導先はその記事のURLにする。
+  「最近Instagramで紹介したブログ記事」に載っている記事は使わない。"""
+
+
+def _season(d: datetime) -> str:
+    return {12: "冬", 1: "冬", 2: "冬", 3: "春", 4: "春", 5: "春", 6: "夏", 7: "夏", 8: "夏"}.get(d.month, "秋")
 
 
 def stock_posts(posts: list[Post], t: datetime) -> list[Post]:
@@ -152,6 +166,22 @@ def plan(google, cfg: dict, posts: list[Post], t: datetime) -> list[list]:
             return 0
     top = sorted((r for r in media if len(r) > 9), key=score, reverse=True)[:6]
 
+    # ブログ記事と、その記事に使われている写真（記事を元にした投稿を作れるように）
+    def norm(u):
+        return (u or "").split("?")[0].rstrip("/")
+    blog_rows = [r for r in pages if r and "/blog/" in r[0]]
+    by_page = {}
+    for a in assets:
+        by_page.setdefault(norm(a["掲載ページ"]), []).append(a["素材ID"])
+    featured = {norm(line.split("】", 1)[1]) for p in posts for line in p.memo.splitlines()
+                if line.startswith("【誘導先】") and "/blog/" in line}
+    # 設定の「紹介しないブログ記事」と、イベント報告・案件紹介らしい記事は除く
+    excluded = {norm(u) for u in re.split(r"[\s,、]+", cfg.get("traffic", {}).get("blog_exclude", "")) if u}
+    skip_words = ("施工事例", "実績", "レポート", "report", "展示会", "建材展", "イベント", "出展", "開催", "セミナー")
+    blogs = [r for r in blog_rows if norm(r[0]) not in featured and norm(r[0]) not in excluded
+             and by_page.get(norm(r[0]))
+             and not any(w.lower() in (r[0] + " " + (r[1] if len(r) > 1 else "")).lower() for w in skip_words)]
+
     brand = cfg["brand"]
     brief = f"""# 会社情報
 - 名前: {brand['name']}
@@ -160,10 +190,16 @@ def plan(google, cfg: dict, posts: list[Post], t: datetime) -> list[list]:
 - ターゲット: {brand.get('target_audience', '')}
 
 # 企画してほしい投稿日（それぞれ1投稿）
-{chr(10).join(f"- {s:%Y-%m-%d}（{WEEKDAY_NAMES[s.weekday()]}）" for s in slots)}
+{chr(10).join(f"- {s:%Y-%m-%d}（{WEEKDAY_NAMES[s.weekday()]}）季節：{_season(s)}" for s in slots)}
 
 # Webサイトのページ一覧（URL｜ページ名｜内容の抜粋）
 {chr(10).join(f"- {r[0]}｜{r[1] if len(r) > 1 else ''}｜{(r[2] if len(r) > 2 else '')[:120]}" for r in pages[:80]) or "（なし：トップページへ誘導）"}
+
+# ブログ記事（URL｜タイトル｜内容の抜粋｜記事に使われている写真の素材ID）
+{chr(10).join(f"- {r[0]}｜{r[1] if len(r) > 1 else ''}｜{(r[2] if len(r) > 2 else '')[:300]}｜{', '.join(by_page[norm(r[0])][:10])}" for r in blogs) or "（なし）"}
+
+# 最近Instagramで紹介したブログ記事
+{chr(10).join(f"- {u}" for u in sorted(featured)) or "（なし）"}
 
 # 使える写真の素材一覧（素材ID｜説明｜タグ｜見栄え1-5｜使用回数｜掲載元）
 {chr(10).join(f"- {a['素材ID']}｜{a['説明']}｜{a['タグ']}｜{a['品質']}｜{a['使用回数'] or 0}｜{a['掲載ページ'][:80]}" for a in assets[:300])}
