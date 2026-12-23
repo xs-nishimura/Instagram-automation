@@ -1,0 +1,38 @@
+{
+ "sources": [
+  {
+   "kind": "asset",
+   "id": "W-7ef535cbb9"
+  },
+  {
+   "kind": "asset",
+   "id": "W-90d4ebc3b9"
+  },
+  {
+   "kind": "asset",
+   "id": "W-6ed6ebdecc"
+  },
+  {
+   "kind": "asset",
+   "id": "W-3f5cc4c1ba"
+  },
+  {
+   "kind": "asset",
+   "id": "W-01b59e6cfd"
+  },
+  {
+   "kind": "asset",
+   "id": "W-3fcc09ed11"
+  },
+  {
+   "kind": "asset",
+   "id": "W-6734ac669b"
+  }
+ ],
+ "cover": "",
+ "color": "#1F3864",
+ "cta": false,
+ "brand": "株式会社エクシィズ",
+ "url": "https://www.x-is.co.jp/",
+ "v": 4
+}
