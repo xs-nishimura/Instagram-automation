@@ -1,0 +1,30 @@
+{
+ "sources": [
+  {
+   "kind": "asset",
+   "id": "W-db8518b3cf"
+  },
+  {
+   "kind": "asset",
+   "id": "W-54d7770756"
+  },
+  {
+   "kind": "asset",
+   "id": "W-4bf1c9afd1"
+  },
+  {
+   "kind": "asset",
+   "id": "W-231be7fecc"
+  },
+  {
+   "kind": "asset",
+   "id": "W-d8c314ec7f"
+  }
+ ],
+ "cover": "",
+ "color": "#1F3864",
+ "cta": false,
+ "brand": "株式会社エクシィズ",
+ "url": "https://www.x-is.co.jp/",
+ "v": 4
+}
